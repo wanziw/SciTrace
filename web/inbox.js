@@ -50,7 +50,7 @@ function startInbox(){
   setView("inbox");
   if(state.demo)return;
   setInterval(()=>{
-    if(!document.hidden&&!$("editor").open&&!$("viewer").open&&!$("studio").open)scanInbox();
+    if(!document.hidden&&!$("editor").open&&!$("viewer").open&&!$("studio").open&&!$("rubric").open)scanInbox();
   },90000);
 }
 async function scanInbox(manual=false){

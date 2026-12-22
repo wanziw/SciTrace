@@ -11,7 +11,15 @@ import uuid
 
 # The isolated SSH worker receives the quality functions before this file.
 if __name__ != "__main__":
-    from scitrace_quality import SAMPLE_OPS, sample_request, sample_quality, normalized_key
+    from scitrace_quality import (
+        SAMPLE_OPS,
+        sample_request,
+        sample_quality,
+        normalized_key,
+        RUBRIC_OPS,
+        rubric_request,
+        rubric_items,
+    )
 
 CATEGORIES = (
     "数据处理",
@@ -180,6 +188,33 @@ def open_db(storage=None):
             rev INTEGER NOT NULL, stage TEXT NOT NULL, stamp TEXT NOT NULL,
             reason TEXT NOT NULL, PRIMARY KEY(id,rev)
         );
+        CREATE TABLE IF NOT EXISTS rubrics (
+            id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+            scope TEXT NOT NULL, stage TEXT NOT NULL, items TEXT NOT NULL,
+            updated TEXT NOT NULL, PRIMARY KEY(id,scope)
+        );
+        CREATE TABLE IF NOT EXISTS rubric_events (
+            id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+            scope TEXT NOT NULL, rev INTEGER NOT NULL, stage TEXT NOT NULL,
+            stamp TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(id,scope,rev)
+        );
+        CREATE TRIGGER IF NOT EXISTS invalidate_note_rubric
+        AFTER UPDATE OF body,reviewed,trashed ON cards
+        WHEN NEW.body != OLD.body OR NEW.reviewed IS NOT OLD.reviewed OR NEW.trashed IS NOT OLD.trashed
+        BEGIN
+            INSERT INTO rubric_events
+                SELECT id,scope,OLD.rev+1,'stale',strftime('%Y-%m-%dT%H:%M:%fZ','now'),'源错题变化'
+                FROM rubrics WHERE id=OLD.id AND scope='note' AND stage!='stale';
+            UPDATE rubrics SET stage='stale' WHERE id=OLD.id AND scope='note';
+        END;
+        CREATE TRIGGER IF NOT EXISTS invalidate_sample_rubric
+        AFTER INSERT ON sample_events
+        BEGIN
+            INSERT INTO rubric_events
+                SELECT id,scope,NEW.rev,'stale',NEW.stamp,'样本或内审状态变化'
+                FROM rubrics WHERE id=NEW.id AND scope='sample' AND stage!='stale';
+            UPDATE rubrics SET stage='stale' WHERE id=NEW.id AND scope='sample';
+        END;
         CREATE TRIGGER IF NOT EXISTS invalidate_sample
         AFTER UPDATE OF body,reviewed,trashed ON cards
         WHEN NEW.body != OLD.body OR NEW.reviewed IS NOT OLD.reviewed OR NEW.trashed IS NOT OLD.trashed
@@ -230,7 +265,64 @@ def detail(db, row):
                 )
             ],
         )
+    data["rubrics"] = {}
+    for rubric in db.execute("SELECT * FROM rubrics WHERE id=?", (row["id"],)):
+        scope = rubric["scope"]
+        events = db.execute(
+            "SELECT rev,stamp,stage,reason FROM rubric_events WHERE id=? AND scope=? ORDER BY rev DESC LIMIT 20",
+            (row["id"], scope),
+        )
+        data["rubrics"][scope] = dict(
+            items=json.loads(rubric["items"]), stage=rubric["stage"], events=list(map(dict, events))
+        )
     return data
+
+
+def change_rubric(db, row, req, stamp):
+    if not row["reviewed"] or review_block(json.loads(row["body"])):
+        raise Invalid("请先确认源错题")
+    try:
+        req = rubric_request(req)
+    except ValueError as exc:
+        raise Invalid(str(exc))
+    key, scope, op = row["id"], req["scope"], req["op"]
+    if (
+        scope == "sample"
+        and not db.execute("SELECT 1 FROM samples WHERE id=? AND stage='passed'", (key,)).fetchone()
+    ):
+        raise Invalid("请先完成样本内审")
+    previous = db.execute(
+        "SELECT stage,items FROM rubrics WHERE id=? AND scope=?", (key, scope)
+    ).fetchone()
+    stage = previous["stage"] if previous else "new"
+    if op in ("rubric_save", "rubric_submit"):
+        if stage in ("review", "passed"):
+            raise Invalid("请先退回或重新编辑评分细则")
+        items = req["items"]
+        target = "draft" if op == "rubric_save" else "review"
+    else:
+        if op == "rubric_reopen":
+            if stage != "passed":
+                raise Invalid("只有已通过的评分细则可以重新编辑")
+            target = "draft"
+        else:
+            if stage != "review":
+                raise Invalid("请先提交评分细则审核")
+            target = "passed" if op == "rubric_pass" else "returned"
+        items = json.loads(previous["items"])
+        if target == "passed":
+            if len(req["checks"]) != len(items):
+                raise Invalid("请逐条核对当前版本的评分项")
+            rubric_items(items, True)
+    db.execute(
+        "INSERT OR REPLACE INTO rubrics VALUES (?,?,?,?,?)",
+        (key, scope, target, pack(items), stamp),
+    )
+    db.execute(
+        "INSERT INTO rubric_events VALUES (?,?,?,?,?,?)",
+        (key, scope, row["rev"] + 1, target, stamp, req.get("reason", "")),
+    )
+    db.execute("UPDATE cards SET updated=? WHERE id=?", (stamp, key))
 
 
 def change_sample(db, row, req, stamp):
@@ -287,9 +379,13 @@ def dispatch(db, req):
         words = text(req.get("q", ""), 150).casefold().split()
         cards = []
         for row in db.execute(
-            "SELECT c.*,s.stage,s.score,s.content FROM cards c LEFT JOIN samples s ON c.id=s.id ORDER BY c.updated DESC"
+            "SELECT c.*,s.stage,s.score,s.content,n.stage note_rubric,r.stage sample_rubric "
+            "FROM cards c LEFT JOIN samples s ON c.id=s.id "
+            "LEFT JOIN rubrics n ON n.id=c.id AND n.scope='note' "
+            "LEFT JOIN rubrics r ON r.id=c.id AND r.scope='sample' ORDER BY c.updated DESC"
         ):
             entry = describe(row)
+            entry.update(note_rubric=row["note_rubric"], sample_rubric=row["sample_rubric"])
             if row["stage"]:
                 entry.update(stage=row["stage"], score=row["score"])
                 sample = json.loads(row["content"])
@@ -358,6 +454,8 @@ def dispatch(db, req):
     stamp = now()
     if op in SAMPLE_OPS:
         change_sample(db, row, req, stamp)
+    elif op in RUBRIC_OPS:
+        change_rubric(db, row, req, stamp)
     elif op == "update":
         changed = normalize(req.get("note"))
         if changed == note:

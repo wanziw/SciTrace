@@ -252,3 +252,48 @@ dialog[open],form{display:flex;flex-direction:column;min-height:0}
 #productionFilter .muted{font-size:13px;margin-bottom:10px}
 #originFilter{margin-top:8px}
 #productionFilter:not([hidden])+.toolbar{padding-top:8px}
+
+/* Rubric drafting and review */
+#rubricFilter{margin-top:8px}
+.rulePanel{margin:12px 0 18px;border:1px solid var(--line);border-radius:12px}
+.rulePanel .line{padding:11px 17px;flex-wrap:wrap}
+.rulePanel .line+.line{border-top:1px solid var(--line)}
+.rulePanel button{margin-left:auto;padding:6px 11px;color:var(--green);font-size:13px}
+.ruleBadge{display:block;color:var(--green);margin-top:6px}
+#rubric{width:min(890px,96vw);overflow-wrap:anywhere}
+#rubric .dialogBody{background:#f7f9f8}
+.ruleIntro b{font-size:16px;display:block;max-height:100px;overflow:auto}
+.ruleIntro p,.ruleBar{font-size:13px;color:var(--dim);margin-top:5px}
+#ruleFocus,.ruleWarning{border-left:3px solid #6aa990;color:var(--green);background:#e7f3ec;margin-top:14px;padding:10px 14px;border-radius:0 7px 7px 0;font-size:13px}
+.ruleWarning{border-color:#c58342;background:#fff2df;color:#874f17}
+.ruleBar,.ruleHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ruleBar{margin:13px 0 10px;justify-content:space-between}
+.ruleBar button,#rubric [data-rule=add]{color:var(--green);padding:6px 12px}
+.ruleCard{margin-bottom:14px;padding:17px 19px;background:white;border-radius:12px;border:1px solid var(--line)}
+.ruleId{color:var(--green);background:var(--mint);border-radius:7px;padding:5px 9px;font-variant-numeric:tabular-nums}
+#rubric .ruleHead select,#rubric .points input{margin:0;width:auto;padding:6px 9px}
+#rubric .points{display:flex;align-items:center;gap:6px;font-weight:400}
+#rubric .points input{width:70px}
+#rubric .points input:disabled{background:#f7f9f8;color:#8d9692}
+.ruleHead button{margin-left:auto}
+.ruleGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.ruleGrid label:nth-child(-n+2){grid-column:1/-1}
+.ruleCard textarea{background:#fafcfb}
+.ruleCard textarea:focus{background:white}
+#rubric .block{margin-top:12px;min-width:0}
+#rubric .block h3{font-size:13px;color:var(--dim);margin:0}
+.ruleCriterion{font-size:16px;margin-top:12px;white-space:pre-wrap}
+#rubric .reference{margin:12px 0;font-size:13px}
+.reference .block p{max-height:210px;overflow:auto}
+#rubric .ruleTick{display:flex;align-items:center;gap:10px;background:#f0f6f2;color:var(--green);margin-top:15px;border-radius:7px;padding:9px 12px;cursor:pointer}
+#rubric .ruleTick input{margin:0;flex:none;width:17px;height:17px;accent-color:var(--green)}
+#rubricActions{flex-wrap:wrap}
+#ruleMsg{flex:1;min-width:145px;max-height:65px;overflow:auto}
+@media(max-width:700px){
+ .rulePanel .line,.ruleCard{padding:12px}
+ .ruleGrid{grid-template-columns:1fr}
+ .ruleHead{gap:7px}
+ #rubric .ruleHead select{padding:5px 6px;font-size:14px}
+ #ruleMsg{flex-basis:100%}
+ #rubric .dialogBody{padding:12px}
+}

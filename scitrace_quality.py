@@ -205,3 +205,75 @@ def sample_quality(data, same_python):
     except ValueError as exc:
         issues.append(str(exc))
     return dict(score=100 - 20 * len(issues), issues=issues, evidence=evidence)
+
+
+RUBRIC_OPS = ("rubric_save", "rubric_submit", "rubric_pass", "rubric_return", "rubric_reopen")
+RUBRIC_LEVELS = ("否决项", "核心项", "规范项")
+RUBRIC_BASES = ("领域建议", "方案差异", "题面约束", "复算证据", "新增要求")
+RUBRIC_FIELDS = dict(
+    criterion="通过条件", check="判定依据", counter="失败反例", alternative="可接受的等价解"
+)
+
+
+def rubric_items(raw, complete):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 12:
+        raise ValueError("请保留 1–12 个评分项")
+    result, seen = [], set()
+    for i, item in enumerate(raw, 1):
+        label = f"R{i} "
+        if not isinstance(item, dict) or item.get("level") not in RUBRIC_LEVELS:
+            raise ValueError(label + "请选择评分等级")
+        if item.get("basis") not in RUBRIC_BASES:
+            raise ValueError(label + "请选择规则来源")
+        points = item.get("points")
+        if type(points) is not int or not 0 <= points <= 100:
+            raise ValueError(label + "分值应为 0–100 的整数")
+        veto = item["level"] == "否决项"
+        if veto and points:
+            raise ValueError(label + "否决项不计分")
+        if complete and not veto and not points:
+            raise ValueError(label + "请设置正整数分值")
+        row = dict(level=item["level"], basis=item["basis"], points=points)
+        for key, name in RUBRIC_FIELDS.items():
+            row[key] = sample_text(item.get(key, ""), label + name, 1000)
+            if complete and not useful(row[key]):
+                raise ValueError(label + "请补充" + name)
+        identity = normalized_key(row["criterion"])
+        if complete and identity in seen:
+            raise ValueError(label + "通过条件重复")
+        if complete and identity == normalized_key(row["counter"]):
+            raise ValueError(label + "反例与通过条件相同")
+        seen.add(identity)
+        result.append(row)
+    if complete:
+        if not any(r["level"] == "核心项" for r in result):
+            raise ValueError("至少保留一条核心项")
+        if sum(r["points"] for r in result) != 100:
+            raise ValueError("核心项和规范项的总分须为 100")
+    return result
+
+
+def rubric_request(req):
+    wire = sample_request(req)
+    op = wire["op"]
+    scope = req.get("scope")
+    if scope not in ("note", "sample"):
+        raise ValueError("请选择评分细则的来源")
+    wire["scope"] = scope
+    if op in ("rubric_save", "rubric_submit"):
+        wire["items"] = rubric_items(req.get("items"), op == "rubric_submit")
+    elif op == "rubric_return":
+        wire["reason"] = sample_text(req.get("reason"), "退回原因", 500)
+        if not useful(wire["reason"]):
+            raise ValueError("请说明退回原因")
+    elif op == "rubric_pass":
+        checks = req.get("checks")
+        if (
+            not isinstance(checks, list)
+            or not 1 <= len(checks) <= 12
+            or not all(c is True for c in checks)
+            or req.get("approved") is not True
+        ):
+            raise ValueError("请逐条核对评分项，并确认来源与隐私")
+        wire.update(checks=checks, approved=True)
+    return wire

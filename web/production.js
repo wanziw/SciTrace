@@ -23,15 +23,15 @@ function productionNav(){
   $("stageFilter").value=selected;
 }
 $("productionNav").onclick=()=>setView("production");
-$("stageFilter").onchange=$("originFilter").onchange=()=>renderList(null);
+$("rubricFilter").onchange=$("stageFilter").onchange=$("originFilter").onchange=()=>renderList(null);
 function matchingSample(c){
   const stage=$("stageFilter").value, origin=$("originFilter").value;
-  return availableSample(c)&&(!stage||productionStage(c)===stage)&&
+  return availableSample(c)&&matchesRubric(c)&&(!stage||productionStage(c)===stage)&&
     (!origin||c.sample_origin===origin)&&(!$("category").value||c.sample_type===$("category").value);
 }
 
 function productionEmpty(){
-  const filtered=$("stageFilter").value||$("originFilter").value||$("category").value||$("query").value;
+  const filtered=$("rubricFilter").value||$("stageFilter").value||$("originFilter").value||$("category").value||$("query").value;
   $("list").innerHTML='<div class="empty">'+(filtered?'没有符合筛选条件的错题':'先确认一条私人错题<br>再从这里开始制题')+
     '<br><button id="sampleReset">'+(filtered?"清除筛选":"查看全部错题")+'</button></div>';
   $("sampleReset").onclick=()=>setView(filtered?"production":"all");
@@ -203,7 +203,7 @@ $("studioActions").onclick=async e=>{
     if(!Object.values(payload.checks).every(Boolean)){$("studioMsg").textContent="请逐项完成内审";return;}
     if($("returnReason").value.trim()){$("studioMsg").textContent="请先处理退回意见";return;}
   }
-  const messages={save:"保存这份私人草稿",submit:"保存并锁定本版，提交个人内审",return:"附上原因并退回修改",pass:"确认本版通过内审",reopen:"撤销内审通过状态，重新制题"};
+  const messages={save:"保存这份私人草稿",submit:"保存并锁定本版，提交个人内审",return:"附上原因并退回修改",pass:"确认本版通过内审",reopen:"撤销内审通过状态，重新制题。关联的样本评分细则将需要重审"};
   if(!confirm(messages[op]+"？\n"+(state.remote?"保存到远端私人库。":"仅存入内存。")+"不会对外分享。"))return;
   studioState.busy=true;
   clearTimeout(studioState.timer);studioState.sequence++;
@@ -214,7 +214,7 @@ $("studioActions").onclick=async e=>{
     resetStudio();
     state.current=result;
     if(state.view==="production"){
-      $("stageFilter").value=$("category").value=$("originFilter").value=$("query").value="";
+      $("rubricFilter").value=$("stageFilter").value=$("category").value=$("originFilter").value=$("query").value="";
     }
     toast("纠错样本 · "+stageNames[result.sample.stage]);
     await loadList(result.id);

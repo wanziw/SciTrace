@@ -82,7 +82,7 @@ function nav(){
 function setView(view,project=null){
   clearTimeout(searchTimer);listVersion++;readVersion++;
   state.view=view; state.project=project;
-  $("stageFilter").value=$("originFilter").value="";
+  $("stageFilter").value=$("originFilter").value=$("rubricFilter").value="";
   $("category").innerHTML=view==="production"?
     '<option value="">样本类型</option>'+options(state.sampleOptions.error_type):
     '<option value="">全部类型</option>'+options(state.categories);
@@ -134,7 +134,7 @@ function renderList(keep=state.current?.id){
   if(welcome){readVersion++;state.current=null;$("detail").replaceChildren();$("list").replaceChildren();return;}
   $("list").innerHTML=rows.map(c=>'<button class="card" data-id="'+c.id+'"><span class="meta">'+(state.view==='production'?sampleBadge(c):badge(c.status))+
     '<span>'+esc(state.view==="production"&&c.sample_type||c.category)+'</span>'+(c.starred?'<span class="starred">'+icon("star")+'</span>':'')+'</span>'+
-    '<strong>'+esc(c.title)+'</strong><span class="meta"><span class="ellipsis">'+esc(c.project||"未分组")+'</span><time>'+
+    rubricBadge(c)+'<strong>'+esc(c.title)+'</strong><span class="meta"><span class="ellipsis">'+esc(c.project||"未分组")+'</span><time>'+
     shortDate(c.updated)+'</time></span></button>').join("");
   if(!rows.length){
     state.current=null;readVersion++;
@@ -211,7 +211,7 @@ function renderDetail(n){
   $("detail").innerHTML='<div class="tools">'+action("back","back","返回列表","icon mobile")+
     badge(n.status)+'<span class="spacer"></span>'+tools+'</div><h2>'+esc(n.title)+'</h2>'+
     '<div class="meta"><span>'+icon("folder")+esc(n.project||"未分组")+'</span><span>'+esc(n.category)+'</span><span>'+esc(n.source)+'</span><span>更新于 '+fullDate(n.updated)+'</span></div>'+
-    samplePanel(n)+block("任务与约束",n.task)+block("AI 原方案",n.before,"before")+block("我的修正",n.after,"after")+
+    samplePanel(n)+rubricPanel(n)+block("任务与约束",n.task)+block("AI 原方案",n.before,"before")+block("我的修正",n.after,"after")+
     (n.after?'<details id="diff"><summary>查看代码或文本差异</summary><div></div></details>':"")+
     block("错误原因",n.reason)+block("验证证据",n.evidence)+block("下次如何避免",n.prevention)+review;
   if($("diff")) $("diff").ontoggle=event=>{
@@ -243,11 +243,12 @@ async function act(op,button){
   if(op==="back"){$("notebook").classList.remove("reading");return;}
   const n=state.current;
   if(!n)return;
+  if(op==="rubric-note"||op==="rubric-sample")return openRubric(n,op.slice(7));
   if(op==="produce")return openStudio(n);
   if(op==="edit")return edit(n);
   if(op==="study")return study(n);
   if(op==="trash"&&!confirm("移入回收站？之后可以还原。"))return;
-  if(op==="purge"&&!confirm("彻底删除这条错题、关联样本及全部历史？此操作无法撤销。"))return;
+  if(op==="purge"&&!confirm("彻底删除这条错题、关联样本、评分细则及全部历史？此操作无法撤销。"))return;
   if(op==="confirm"&&!confirm("你已核对原方案、修正和证据，并确认这是一处有效纠错吗？"))return;
   button.disabled=true;
   try{
@@ -455,7 +456,7 @@ $("editor").oncancel=e=>{e.preventDefault();closeEditor();};
 $("editor").onclose=()=>{form.reset();$("editDiff").replaceChildren();state.editing=state.candidate=null;editorSnapshot="";};
 window.addEventListener("beforeunload",e=>{if(dirty()||saving){e.preventDefault();e.returnValue="";}});
 window.addEventListener("keydown",e=>{
-  if(e.isComposing||$("studio").open)return;
+  if(e.isComposing||$("studio").open||$("rubric").open)return;
   if($("editor").open){
     if((e.metaKey||e.ctrlKey)&&e.key==="Enter"&&!saving){e.preventDefault();form.requestSubmit();}
     return;

@@ -9,6 +9,7 @@
 <script defer src="/app.js"></script>
 <script defer src="/inbox.js"></script>
 <script defer src="/production.js"></script>
+<script defer src="/rubric.js"></script>
 </head>
 <body>
 <aside id="sidebar">
@@ -16,7 +17,7 @@
     <rect width="36" height="36" rx="10" fill="#12634f"/>
     <path d="M26 9H14a5 5 0 0 0 0 10h8a4 4 0 1 1 0 8H10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
     <circle cx="25" cy="9" r="3" fill="#bde68f"/><circle cx="11" cy="27" r="3" fill="#bde68f"/>
-  </svg>SciTrace <small class="version">v0.3</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
+  </svg>SciTrace <small class="version">v0.4</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
   <nav>
     <div id="traceNav" hidden>
       <h3>本机 Trace</h3>
@@ -114,6 +115,16 @@
         <p class="muted" id="sampleSummary"></p>
         <select id="stageFilter" aria-label="筛选制题进度"></select>
         <select id="originFilter" aria-label="筛选样本来源"></select>
+        <select id="rubricFilter" aria-label="筛选评分细则">
+          <option value="">全部评分细则</option>
+          <option value="new">样本 · 待生成</option>
+          <option value="draft">样本 · 草稿</option>
+          <option value="review">样本 · 待审核</option>
+          <option value="returned">样本 · 已退回</option>
+          <option value="passed">样本 · 已通过</option>
+          <option value="stale">样本 · 需重审</option>
+          <option value="note">私人错题 · 待审核</option>
+        </select>
       </div>
       <div class="toolbar">
         <select id="category" aria-label="按错误类型筛选"></select>
@@ -167,6 +178,13 @@
   </div>
   <div class="dialogBody" id="studioBody"></div>
   <div class="dialogFooter" id="studioActions"></div>
+</dialog>
+<dialog id="rubric" aria-labelledby="rubricTitle">
+  <div class="dialogHeader"><h2 id="rubricTitle"></h2>
+    <button id="closeRubric" class="icon" data-icon="x" aria-label="关闭评分细则"></button>
+  </div>
+  <div class="dialogBody" id="rubricBody"></div>
+  <div class="dialogFooter" id="rubricActions"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body>

@@ -19,11 +19,13 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import scitrace_store as notebook
 import scitrace_quality as quality
+import scitrace_rubric as rubric
 from scitrace_traces import Inbox
 
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/rubric.js": ("rubric.js", "text/javascript"),
     "/production.js": ("production.js", "text/javascript"),
     "/inbox.js": ("inbox.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
@@ -104,7 +106,17 @@ class Backend:
                 return {"data": quality.sample_quality(data, notebook.same_python)}
             except ValueError as exc:
                 return {"error": str(exc)}
-        if op in quality.SAMPLE_OPS:
+        if op == "rubric_generate":
+            try:
+                return {"data": rubric.generate(req)}
+            except ValueError as exc:
+                return {"error": str(exc)}
+        if op in quality.RUBRIC_OPS:
+            try:
+                req = quality.rubric_request(req)
+            except ValueError as exc:
+                return {"error": str(exc)}
+        elif op in quality.SAMPLE_OPS:
             try:
                 req = quality.sample_request(req)
             except ValueError as exc:
@@ -277,7 +289,7 @@ def main():
         parser.error("Invalid port")
     with make_server(args.port, args.ssh, args.traces, args.demo) as server:
         url = "http://" + server.address + "/#" + server.token
-        print("SciTrace v0.3 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        print("SciTrace v0.4 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
         if args.demo:
             print("合成演示 · 不读取本机对话，不连接远端。")
         if args.traces:
