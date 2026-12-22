@@ -266,6 +266,60 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(box.cache)
 
 
+class DemoTests(unittest.TestCase):
+    def demo(self):
+        api = scitrace.Backend(None, demo=True)
+        self.addCleanup(api.memory.close)
+        return api
+
+    def test_demo_never_reads_personal_sources_or_starts_ssh(self):
+        with patch("scitrace.Inbox") as personal, patch("subprocess.run") as ssh:
+            api = self.demo()
+            setup = api.call(dict(op="setup"))["data"]
+            self.assertTrue(setup["demo"])
+            self.assertFalse(setup["traces"])
+            self.assertEqual(setup["storage"], "memory")
+            scan = api.call(dict(op="scan"))["data"]
+            self.assertEqual(scan["stats"]["turns"], 4)
+            a, b = scan["cards"]
+            self.assertEqual(
+                (a["note"]["source"], a["kind"], a["example"]), ("Codex", "人工纠正", "pair")
+            )
+            self.assertEqual(
+                (b["note"]["source"], b["kind"], b["example"]), ("Antigravity", "AI 自纠", "split")
+            )
+            for c in (a, b):
+                req = dict(op="accept", request_id=c["id"], note=c["note"])
+                self.assertIn("error", api.call(req))
+                api.call(dict(op="dismiss", id=c["id"], hide=True))
+                self.assertIn("error", api.call(dict(req, approved=True)))
+                api.call(dict(op="dismiss", id=c["id"], hide=False))
+                saved = api.call(dict(req, approved=True))["data"]
+                self.assertEqual(saved["status"], "confirmed")
+            self.assertEqual(len(api.call(dict(op="list"))["data"]["cards"]), 2)
+            self.assertFalse(self.demo().call(dict(op="list"))["data"]["cards"])
+            personal.assert_not_called()
+            ssh.assert_not_called()
+
+    def test_demo_rejects_real_sources(self):
+        with self.assertRaises(ValueError):
+            scitrace.Backend("example-host", demo=True)
+        with self.assertRaises(ValueError):
+            scitrace.Backend(None, traces=True, demo=True)
+
+    def test_demo_flag_cannot_mix_modes(self):
+        for flags in (["--ssh", "example-host"], ["--traces"], ["--memory"]):
+            with (
+                patch.object(sys, "argv", ["scitrace.py", "--demo"] + flags),
+                patch("sys.stderr", io.StringIO()),
+                patch("scitrace.make_server") as server,
+                self.assertRaises(SystemExit) as exc,
+            ):
+                scitrace.main()
+            self.assertEqual(exc.exception.code, 2)
+            server.assert_not_called()
+
+
 class ApprovalTests(unittest.TestCase):
     def setUp(self):
         self.card = cards(turns())[0]

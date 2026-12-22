@@ -18,11 +18,13 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import scitrace_store as notebook
+import scitrace_quality as quality
 from scitrace_traces import Inbox
 
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/production.js": ("production.js", "text/javascript"),
     "/inbox.js": ("inbox.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
@@ -45,13 +47,24 @@ def changes(raw):
 
 
 class Backend:
-    def __init__(self, host, traces=False):
+    def __init__(self, host, traces=False, demo=False):
+        if demo and (host is not None or traces):
+            raise ValueError("Demo cannot access SSH or local transcripts")
+        self.demo = demo
         self.host = host
-        self.inbox = Inbox() if traces else None
+        if demo:
+            from scitrace_demo import DemoInbox
+
+            self.inbox = DemoInbox()
+        else:
+            self.inbox = Inbox() if traces else None
         self.lock = threading.Lock()
         self.memory = None
         if host:
-            source = (ROOT / "scitrace_store.py").read_text(encoding="utf-8")
+            source = "\n".join(
+                (ROOT / name).read_text(encoding="utf-8")
+                for name in ("scitrace_quality.py", "scitrace_store.py")
+            )
             self.command = [
                 "ssh",
                 "-T",
@@ -76,14 +89,27 @@ class Backend:
         if op == "setup":
             return {
                 "data": dict(
-                    traces=bool(self.inbox),
+                    traces=bool(self.inbox) and not self.demo,
+                    demo=self.demo,
                     categories=notebook.CATEGORIES,
+                    sample_options=quality.SAMPLE_OPTIONS,
                     storage="ssh" if self.host else "memory",
                 )
             }
         if op == "diff":
             return changes(req)
-        if op in ("scan", "dismiss", "accept"):
+        if op == "sample_check":
+            try:
+                data = quality.sample_data(req.get("sample"))
+                return {"data": quality.sample_quality(data, notebook.same_python)}
+            except ValueError as exc:
+                return {"error": str(exc)}
+        if op in quality.SAMPLE_OPS:
+            try:
+                req = quality.sample_request(req)
+            except ValueError as exc:
+                return {"error": str(exc)}
+        elif op in ("scan", "dismiss", "accept"):
             if self.inbox is None:
                 return {"error": "本次启动未开启本机 Trace。"}
             if op == "scan":
@@ -211,13 +237,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "请求或响应格式有误，请检查输入和连接。"})
 
 
-def make_server(port, host, traces=False):
+def make_server(port, host, traces=False, demo=False):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.address = "127.0.0.1:" + str(server.server_port)
     server.cookie = "scitrace_" + str(server.server_port)
     server.session = secrets.token_urlsafe(32)
     server.token = secrets.token_urlsafe(32)
-    server.backend = Backend(host, traces)
+    server.backend = Backend(host, traces, demo)
     return server
 
 
@@ -228,7 +254,12 @@ def main():
         "--ssh", metavar="HOST", help="SSH alias. Remote storage in ~/SciTrace/private"
     )
     mode.add_argument(
-        "--memory", action="store_true", help="Temporary demo. Clears on process exit."
+        "--memory", action="store_true", help="Temporary notebook. Clears on process exit."
+    )
+    mode.add_argument(
+        "--demo",
+        action="store_true",
+        help="Synthetic review inbox in memory. No SSH or trace files.",
     )
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument(
@@ -238,13 +269,17 @@ def main():
     )
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
+    if args.demo and args.traces:
+        parser.error("--demo cannot be combined with --traces")
     if args.ssh is not None and not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_@.-]*", args.ssh):
         parser.error("Invalid SSH alias")
     if not 0 <= args.port <= 65535:
         parser.error("Invalid port")
-    with make_server(args.port, args.ssh, args.traces) as server:
+    with make_server(args.port, args.ssh, args.traces, args.demo) as server:
         url = "http://" + server.address + "/#" + server.token
-        print("SciTrace v0.2 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        print("SciTrace v0.3 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        if args.demo:
+            print("合成演示 · 不读取本机对话，不连接远端。")
         if args.traces:
             print("本机只读扫描 Codex 与 Antigravity。候选经你审核后才会保存。")
         print("保留此窗口。按 Control+C 退出。以下仅供本人在本机打开，请勿分享。")

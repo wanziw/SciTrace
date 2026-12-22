@@ -5,6 +5,8 @@ import datetime as dt
 import hashlib
 import re
 
+from scitrace_quality import MASK, clean
+
 
 def digest(*parts):
     return hashlib.sha256("\0".join(map(str, parts)).encode("utf-8", "replace")).hexdigest()[:32]
@@ -20,31 +22,6 @@ def timestamp(value):
         return when.astimezone(dt.timezone.utc).isoformat(timespec="seconds")
     except (OverflowError, ValueError, OSError):
         return ""
-
-
-# Mask likely identifiers before building even an in-memory preview. These rules
-# are deliberately conservative. The user must still check the exact fields.
-MASK = "〔已隐藏〕"
-SENSITIVE = re.compile(
-    r"-----BEGIN [^\n]*PRIVATE KEY-----.*?(?:-----END [^\n]*PRIVATE KEY-----|\Z)"
-    r"|(?:https?|ssh|ftp|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^\s<>]+"
-    r"|(?:/Users|/home|/root|/Volumes|/mnt|/private|/var|/tmp)/[^\s<>\"'，。；、]+"
-    r"|(?:[a-z]:\\Users\\|~/)[^\s<>\"'，。；、]+"
-    r"|[a-z0-9._%+-]{1,80}@[a-z0-9.-]{1,250}\.[a-z]{2,}"
-    r"|(?:bearer\s+|sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[a-z0-9._+/=-]{8,}"
-    r"|(?:\b[a-z0-9_-]{0,80}(?:password|passwd|secret|token|api[_-]?key|authorization|cookie)|密钥|密码)"
-    r"['\"]?\s*[:=]\s*[^\r\n]*"
-    r"|--(?:password|api-key|token|secret)\s+\S+"
-    r"|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b1[3-9]\d{9}\b"
-    r"|[a-z0-9+/_=-]{48,}",
-    re.I | re.S,
-)
-CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
-
-
-def clean(value):
-    value = CONTROLS.sub("", string(value)[:24000].replace("\r", "\n"))
-    return SENSITIVE.sub(MASK, value).strip()
 
 
 def clip(value, limit):

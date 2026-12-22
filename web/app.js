@@ -64,6 +64,7 @@ function toggleNav(open){
   $("shade").hidden=!open;
 }
 function nav(){
+  productionNav();
   $("inboxNav").classList.toggle("active",state.view==="inbox");
   const live=state.cards.filter(c=>!c.trashed);
   const counts={all:live.length,star:live.filter(c=>c.starred).length,trash:state.cards.length-live.length};
@@ -81,6 +82,11 @@ function nav(){
 function setView(view,project=null){
   clearTimeout(searchTimer);listVersion++;readVersion++;
   state.view=view; state.project=project;
+  $("stageFilter").value=$("originFilter").value="";
+  $("category").innerHTML=view==="production"?
+    '<option value="">样本类型</option>'+options(state.sampleOptions.error_type):
+    '<option value="">全部类型</option>'+options(state.categories);
+
   $("category").value=""; $("query").value="";
   $("query").placeholder=view==="inbox"?"在本机搜索候选…":"搜索标题、代码、原因…";
   $("inbox").hidden=view!=="inbox";
@@ -107,7 +113,9 @@ function badge(s){return '<span class="tag '+s+'">'+viewNames[s]+'</span>';}
 function subset(){
   const cat=$("category").value, sort=$("sort").value, view=state.view;
   return state.cards.filter(c=>{
-    if(c.hit===false || cat && c.category!==cat) return false;
+    if(c.hit===false)return false;
+    if(view==="production")return matchingSample(c);
+    if(cat && c.category!==cat)return false;
     if(view==="trash") return !!c.trashed;
     if(c.trashed || state.project!==null && c.project!==state.project) return false;
     return view==="all" || (view==="star" ? !!c.starred : c.status===view);
@@ -117,15 +125,15 @@ function renderList(keep=state.current?.id){
   nav();
   if(state.view==="inbox"){renderInbox();return;}
   const rows=subset();
-  $("heading").textContent=state.project===null?viewNames[state.view]:(state.project||"未分组");
+  $("heading").textContent=state.view==="production"?"纠错样本":state.project===null?viewNames[state.view]:(state.project||"未分组");
   $("total").textContent=rows.length;
   const welcome=!state.cards.some(c=>!c.trashed) && state.view==="all" && state.project===null && !$("query").value && !$("category").value;
   $("welcome").hidden=!welcome;
   $("notebook").hidden=welcome;
   $("loading").hidden=true;
   if(welcome){readVersion++;state.current=null;$("detail").replaceChildren();$("list").replaceChildren();return;}
-  $("list").innerHTML=rows.map(c=>'<button class="card" data-id="'+c.id+'"><span class="meta">'+badge(c.status)+
-    '<span>'+esc(c.category)+'</span>'+(c.starred?'<span class="starred">'+icon("star")+'</span>':'')+'</span>'+
+  $("list").innerHTML=rows.map(c=>'<button class="card" data-id="'+c.id+'"><span class="meta">'+(state.view==='production'?sampleBadge(c):badge(c.status))+
+    '<span>'+esc(state.view==="production"&&c.sample_type||c.category)+'</span>'+(c.starred?'<span class="starred">'+icon("star")+'</span>':'')+'</span>'+
     '<strong>'+esc(c.title)+'</strong><span class="meta"><span class="ellipsis">'+esc(c.project||"未分组")+'</span><time>'+
     shortDate(c.updated)+'</time></span></button>').join("");
   if(!rows.length){
@@ -134,6 +142,7 @@ function renderList(keep=state.current?.id){
     $("list").innerHTML='<div class="empty">没有符合条件的记录<br><button id="resetFilters">查看全部错题</button></div>';
     $("detail").innerHTML='<div class="empty">'+icon("book")+'<p>选择记录查看详情</p></div>';
     $("resetFilters").onclick=()=>setView("all");
+    if(state.view==="production")productionEmpty();
     return;
   }
   const chosen=rows.find(c=>c.id===keep)||rows[0];
@@ -151,7 +160,7 @@ async function loadList(keep=state.current?.id){
     updateInboxCount();
     state.ready=true;
     const remote=result.storage==="ssh";
-    $("storage").textContent=remote?"远端已连接":"临时内存模式";
+    $("storage").textContent=remote?"远端已连接":state.demo?"合成演示 · 内存模式":"临时内存模式";
     $("storageHint").textContent=remote?"私人空间 · SSH":"退出服务后清空";
     $("dot").className=remote?"ready":"";
     notice("");renderList(keep);
@@ -202,7 +211,7 @@ function renderDetail(n){
   $("detail").innerHTML='<div class="tools">'+action("back","back","返回列表","icon mobile")+
     badge(n.status)+'<span class="spacer"></span>'+tools+'</div><h2>'+esc(n.title)+'</h2>'+
     '<div class="meta"><span>'+icon("folder")+esc(n.project||"未分组")+'</span><span>'+esc(n.category)+'</span><span>'+esc(n.source)+'</span><span>更新于 '+fullDate(n.updated)+'</span></div>'+
-    block("任务与约束",n.task)+block("AI 原方案",n.before,"before")+block("我的修正",n.after,"after")+
+    samplePanel(n)+block("任务与约束",n.task)+block("AI 原方案",n.before,"before")+block("我的修正",n.after,"after")+
     (n.after?'<details id="diff"><summary>查看代码或文本差异</summary><div></div></details>':"")+
     block("错误原因",n.reason)+block("验证证据",n.evidence)+block("下次如何避免",n.prevention)+review;
   if($("diff")) $("diff").ontoggle=event=>{
@@ -234,10 +243,11 @@ async function act(op,button){
   if(op==="back"){$("notebook").classList.remove("reading");return;}
   const n=state.current;
   if(!n)return;
+  if(op==="produce")return openStudio(n);
   if(op==="edit")return edit(n);
   if(op==="study")return study(n);
   if(op==="trash"&&!confirm("移入回收站？之后可以还原。"))return;
-  if(op==="purge"&&!confirm("彻底删除这条错题和所有编辑历史？此操作无法撤销。"))return;
+  if(op==="purge"&&!confirm("彻底删除这条错题、关联样本及全部历史？此操作无法撤销。"))return;
   if(op==="confirm"&&!confirm("你已核对原方案、修正和证据，并确认这是一处有效纠错吗？"))return;
   button.disabled=true;
   try{
@@ -331,6 +341,7 @@ form.onsubmit=async event=>{
     $("inbox").hidden=true;
     $("query").placeholder="搜索标题、代码、原因…";
     state.current=saved;state.view="all";state.project=null;
+    $("category").innerHTML='<option value="">全部类型</option>'+options(state.categories);
     $("category").value="";$("query").value="";$("sort").value="updated";
     $("notebook").classList.add("reading");
     $("list").scrollTop=0;$("detail").scrollTop=0;
@@ -356,11 +367,11 @@ const examples={
   },
   split:{
     title:"同一对象出现在训练集和测试集",category:"数据泄漏",source:"合成示例",
-    task:"一名对象可有多行观测，目标是评估模型对新对象的泛化能力。",
-    before:"train, test = train_test_split(rows, test_size=0.2)",
-    after:"splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)\ntrain, test = next(splitter.split(rows, groups=subject_id))\nassert not set(subject_id[train]) & set(subject_id[test])",
+    task:"5 条观测的供体依次为 A B B B C。原训练集为 A B B，测试集为 B C。要评估对新供体的泛化，如何保留全部观测并重新划分？",
+    before:"train, test = rows.iloc[:3], rows.iloc[3:]",
+    after:"is_test = rows['donor'] == 'C'\ntrain, test = rows[~is_test], rows[is_test]\nassert set(train.donor).isdisjoint(test.donor)",
     reason:"随机按行划分可能让同一对象跨集合。应按稳定的对象标识分组。",
-    evidence:"虚构反例中训练集含 A、B，测试集含 B、C，交集为 B。改为训练 A、B，测试 C 后交集为空。",
+    evidence:"虚构反例中训练集含 A、B，测试集含 B、C，交集为 B。改为训练 A、B、B、B，测试 C 后交集为空，5 条观测全部保留。",
     prevention:"固定分组规则和随机种子，训练前检查所有集合的对象交集。"
   }
 };
@@ -444,7 +455,7 @@ $("editor").oncancel=e=>{e.preventDefault();closeEditor();};
 $("editor").onclose=()=>{form.reset();$("editDiff").replaceChildren();state.editing=state.candidate=null;editorSnapshot="";};
 window.addEventListener("beforeunload",e=>{if(dirty()||saving){e.preventDefault();e.returnValue="";}});
 window.addEventListener("keydown",e=>{
-  if(e.isComposing)return;
+  if(e.isComposing||$("studio").open)return;
   if($("editor").open){
     if((e.metaKey||e.ctrlKey)&&e.key==="Enter"&&!saving){e.preventDefault();form.requestSubmit();}
     return;
@@ -465,7 +476,11 @@ async function start(){
     state.remote=setup.storage==="ssh";
     field("category").innerHTML=options(setup.categories);
     $("category").innerHTML='<option value="">全部类型</option>'+options(setup.categories);
-    if(setup.traces)startInbox();
+    state.demo=setup.demo;
+    state.categories=setup.categories;
+    state.sampleOptions=setup.sample_options;
+    $("originFilter").innerHTML='<option value="">全部样本来源</option>'+options(state.sampleOptions.origin);
+    if(setup.traces||state.demo)startInbox();
     await loadList();
   }catch(e){notice(e.message);$("loading").hidden=true;offline();}
 }

@@ -262,13 +262,32 @@ def extract(source, session, rows, workspace=""):
     return result, len(turns)
 
 
-class Inbox:
-    def __init__(self, home=None):
-        self.home = (home or Path.home()).resolve()
-        self.cache = {}
+class ReviewQueue:
+    def __init__(self):
         self.cards = {}
         self.dismissed = set()
         self.lock = threading.Lock()
+
+    def dismiss(self, key, hide):
+        with self.lock:
+            if not isinstance(key, str) or key not in self.cards or type(hide) is not bool:
+                return {"error": "候选已变化，请重新扫描。"}
+            if hide:
+                self.dismissed.add(key)
+            else:
+                self.dismissed.discard(key)
+            return {"data": True}
+
+    def available(self, key):
+        with self.lock:
+            return isinstance(key, str) and key in self.cards and key not in self.dismissed
+
+
+class Inbox(ReviewQueue):
+    def __init__(self, home=None):
+        super().__init__()
+        self.home = (home or Path.home()).resolve()
+        self.cache = {}
 
     def scan(self):
         with self.lock:
@@ -316,17 +335,3 @@ class Inbox:
                 dismissed=list(self.dismissed),
                 cards=sorted(cards.values(), key=lambda c: c["when"], reverse=True),
             )
-
-    def dismiss(self, key, hide):
-        with self.lock:
-            if not isinstance(key, str) or key not in self.cards or type(hide) is not bool:
-                return {"error": "候选已变化，请重新扫描。"}
-            if hide:
-                self.dismissed.add(key)
-            else:
-                self.dismissed.discard(key)
-            return {"data": True}
-
-    def available(self, key):
-        with self.lock:
-            return isinstance(key, str) and key in self.cards and key not in self.dismissed

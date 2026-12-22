@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
 <script defer src="/inbox.js"></script>
+<script defer src="/production.js"></script>
 </head>
 <body>
 <aside id="sidebar">
@@ -15,12 +16,14 @@
     <rect width="36" height="36" rx="10" fill="#12634f"/>
     <path d="M26 9H14a5 5 0 0 0 0 10h8a4 4 0 1 1 0 8H10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
     <circle cx="25" cy="9" r="3" fill="#bde68f"/><circle cx="11" cy="27" r="3" fill="#bde68f"/>
-  </svg>SciTrace <small class="version">v0.2</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
+  </svg>SciTrace <small class="version">v0.3</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
   <nav>
     <div id="traceNav" hidden>
       <h3>本机 Trace</h3>
       <button id="inboxNav" data-icon="inbox"><span>候选收件箱</span><small id="inboxCount">…</small></button>
     </div>
+    <h3>数据生产</h3>
+    <button id="productionNav" data-icon="pair"><span>纠错样本</span><small id="productionCount">…</small></button>
     <h3>我的笔记</h3>
     <div id="filters"></div>
     <h3>项目</h3>
@@ -43,7 +46,7 @@
   <section id="inbox" hidden aria-label="本机纠错候选">
     <div class="scanBar">
       <div>
-        <div class="scanHeading"><span class="tag local" data-icon="lock">仅本机</span><strong id="scanStats">正在读取本机对话…</strong></div>
+        <div class="scanHeading"><span class="tag local" data-icon="lock"><span id="scanLabel">仅本机</span></span><strong id="scanStats">正在读取本机对话…</strong></div>
         <p id="scanStatus" role="status">只读扫描，审核确认后才会保存。</p>
       </div>
       <button id="rescan" data-icon="refresh">重新扫描</button>
@@ -106,6 +109,12 @@
   </section>
   <section id="notebook" hidden>
     <section id="listPane">
+      <div id="productionFilter" hidden>
+        <h3>制题进度</h3>
+        <p class="muted" id="sampleSummary"></p>
+        <select id="stageFilter" aria-label="筛选制题进度"></select>
+        <select id="originFilter" aria-label="筛选样本来源"></select>
+      </div>
       <div class="toolbar">
         <select id="category" aria-label="按错误类型筛选"></select>
         <select id="sort" aria-label="排序"><option value="updated">最近更新</option><option value="created">最近创建</option><option value="oldest">最早更新</option></select>
@@ -151,6 +160,13 @@
 <dialog id="viewer" aria-labelledby="viewTitle">
   <div class="dialogHeader"><h2 id="viewTitle"></h2><button data-close data-icon="x" class="icon" aria-label="关闭" autofocus></button></div>
   <div class="dialogBody" id="viewBody"></div>
+</dialog>
+<dialog id="studio" aria-labelledby="studioTitle">
+  <div class="dialogHeader"><h2 id="studioTitle">制作纠错样本</h2>
+    <button id="closeStudio" class="icon" data-icon="x" aria-label="关闭制题"></button>
+  </div>
+  <div class="dialogBody" id="studioBody"></div>
+  <div class="dialogFooter" id="studioActions"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body>

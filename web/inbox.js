@@ -20,6 +20,15 @@ function traceOptions(id,label,values){
   if(values.includes(old))$(id).value=old;
 }
 function startInbox(){
+  if(state.demo){
+    document.title="SciTrace · 合成演示";
+    $("traceNav").querySelector("h3").textContent="合成演示";
+    $("inbox").setAttribute("aria-label","合成纠错候选");
+    $("scanLabel").textContent="合成演示";
+    $("scanStats").textContent="正在加载示例…";
+    $("scanStatus").textContent="不读取本机对话，不连接远端。";
+    $("rescan").hidden=true;
+  }
   $("traceNav").hidden=false;
   $("inboxNav").onclick=()=>{
     setView("inbox");
@@ -39,8 +48,9 @@ function startInbox(){
     window.scrollTo(0,0);
   };
   setView("inbox");
+  if(state.demo)return;
   setInterval(()=>{
-    if(!document.hidden&&!$("editor").open&&!$("viewer").open)scanInbox();
+    if(!document.hidden&&!$("editor").open&&!$("viewer").open&&!$("studio").open)scanInbox();
   },90000);
 }
 async function scanInbox(manual=false){
@@ -61,7 +71,8 @@ async function scanInbox(manual=false){
     if(s.unknown)stats.push(s.unknown+" 份无用户输入");
     if(s.skipped)stats.push("跳过 "+s.skipped+" 行异常或过长记录");
     if(s.unreadable)stats.push(s.unreadable+" 份不可读");
-    $("scanStatus").textContent=stats.join(" · ");
+    $("scanStatus").textContent=state.demo?
+      "两段虚构对话 · 不读取本机日志，不连接远端。可复算示例后再审核。":stats.join(" · ");
     traceOptions("traceSource","所有来源",Object.keys(result.sources));
     traceOptions("traceProject","所有项目",[...new Set(inbox.rows.map(c=>c.note.project||"未分组"))].sort((a,b)=>a.localeCompare(b,"zh-CN")));
     updateInboxCount();
@@ -102,7 +113,7 @@ function signal(c){
 }
 function renderInbox(){
   nav();updateInboxCount();
-  $("heading").textContent="候选收件箱";
+  $("heading").textContent=state.demo?"演示收件箱":"候选收件箱";
   const rows=queueRows();
   $("total").textContent=inbox.scanned?rows.length:"…";
   $("waiting").setAttribute("aria-pressed",String(!inbox.ignored));
@@ -121,7 +132,8 @@ function renderInbox(){
       traceKeys.forEach(k=>$(k).value="");$("query").value="";filterInbox();
     };
     $("preview").innerHTML='<div class="empty">'+icon("inbox")+'<h2>'+label+
-      '</h2><p>页面打开并可见时，每 90 秒检查一次本机日志。<br>候选仅供你审核，确认之前不会写入错题本。</p></div>';
+      '</h2><p>'+(state.demo?"演示仅使用合成对话。重启演示可恢复初始状态。":
+      "页面打开并可见时，每 90 秒检查一次本机日志。<br>候选仅供你审核，确认之前不会写入错题本。")+'</p></div>';
     return;
   }
   $("traceList").innerHTML=rows.map(r=>
@@ -146,7 +158,8 @@ function preview(c){
   const missing="暂未找到后续回答，可在审核时手动补充。";
   const html='<div class="previewActions">'+
     '<button class="icon mobile" id="queueBack" aria-label="返回候选">'+icon("back")+'</button>'+
-    '<span class="muted">'+(c.when?fullDate(c.when):"时间未知")+'</span>'+
+    '<span class="muted">'+(state.demo?"合成示例":c.when?fullDate(c.when):"时间未知")+'</span>'+
+    (state.demo?'<button id="verifyExample">'+icon("study")+'复算示例</button>':"")+
     '<button class="ghost" id="skip">'+(ignored?"移回待审核":"本次跳过")+'</button>'+
     (ignored?"":'<button class="primary" id="audit">'+icon("edit")+'编辑审核</button>')+'</div>'+
     '<div class="previewBody"><div class="meta">'+signal(c)+'<b>'+esc(n.source)+'</b><span>'+esc(n.project||"未分组")+'</span><span>'+esc(n.category)+'</span></div>'+
@@ -162,6 +175,7 @@ function preview(c){
   if(box.rendered===html&&box.renderedId===c.id&&box.querySelector("#skip"))return;
   box.innerHTML=box.rendered=html;box.renderedId=c.id;
   $("queueBack").onclick=()=>{$("inbox").classList.remove("reading");window.scrollTo(0,0);};
+  if(state.demo)$("verifyExample").onclick=()=>tool(c.example,true);
   if(!ignored)$("audit").onclick=()=>edit(n,c);
   $("skip").onclick=async e=>{
     const button=e.currentTarget;

@@ -9,6 +9,10 @@ import sqlite3
 import sys
 import uuid
 
+# The isolated SSH worker receives the quality functions before this file.
+if __name__ != "__main__":
+    from scitrace_quality import SAMPLE_OPS, sample_request, sample_quality, normalized_key
+
 CATEGORIES = (
     "数据处理",
     "统计方法",
@@ -165,6 +169,26 @@ def open_db(storage=None):
             rev INTEGER, body TEXT NOT NULL, updated TEXT NOT NULL, reviewed TEXT,
             PRIMARY KEY (id,rev)
         );
+        CREATE TABLE IF NOT EXISTS samples (
+            id TEXT PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+            stage TEXT NOT NULL, content TEXT NOT NULL, score INTEGER NOT NULL,
+            task_key TEXT NOT NULL, updated TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS samples_key ON samples(task_key);
+        CREATE TABLE IF NOT EXISTS sample_events (
+            id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+            rev INTEGER NOT NULL, stage TEXT NOT NULL, stamp TEXT NOT NULL,
+            reason TEXT NOT NULL, PRIMARY KEY(id,rev)
+        );
+        CREATE TRIGGER IF NOT EXISTS invalidate_sample
+        AFTER UPDATE OF body,reviewed,trashed ON cards
+        WHEN NEW.body != OLD.body OR NEW.reviewed IS NOT OLD.reviewed OR NEW.trashed IS NOT OLD.trashed
+        BEGIN
+            INSERT INTO sample_events
+                SELECT id, OLD.rev+1, 'stale', strftime('%Y-%m-%dT%H:%M:%fZ','now'), '源记录或确认状态变化'
+                FROM samples WHERE id=OLD.id AND stage != 'stale';
+            UPDATE samples SET stage='stale' WHERE id=OLD.id;
+        END;
     """
     )
     return con
@@ -189,6 +213,72 @@ def describe(row, full=False):
     return data
 
 
+def detail(db, row):
+    data = describe(row, True)
+    sample = db.execute("SELECT * FROM samples WHERE id=?", (row["id"],)).fetchone()
+    if sample:
+        content = json.loads(sample["content"])
+        data["sample"] = dict(
+            stage=sample["stage"],
+            content=content,
+            quality=sample_quality(content, same_python),
+            events=[
+                dict(event)
+                for event in db.execute(
+                    "SELECT rev,stamp,stage,reason FROM sample_events WHERE id=? ORDER BY rev DESC LIMIT 20",
+                    (row["id"],),
+                )
+            ],
+        )
+    return data
+
+
+def change_sample(db, row, req, stamp):
+    if not row["reviewed"] or review_block(json.loads(row["body"])):
+        raise Invalid("请先完成源错题的个人确认")
+    try:
+        req = sample_request(req)
+    except ValueError as exc:
+        raise Invalid(str(exc))
+    key, op = row["id"], req["op"]
+    previous = db.execute("SELECT * FROM samples WHERE id=?", (key,)).fetchone()
+    stage = previous["stage"] if previous else "new"
+    if op in ("sample_save", "sample_submit"):
+        if stage in ("review", "passed"):
+            raise Invalid("请先退回修改或重新制题")
+        data = req["sample"]
+        target = "draft" if op == "sample_save" else "review"
+    else:
+        if op == "sample_reopen":
+            if stage != "passed":
+                raise Invalid("只有通过内审的样本可以重新制题")
+            target = "draft"
+        else:
+            if stage != "review":
+                raise Invalid("请先提交内审")
+            target = "passed" if op == "sample_pass" else "returned"
+        data = json.loads(previous["content"])
+    report = sample_quality(data, same_python)
+    task_key = normalized_key(data["task"])
+    if target in ("review", "passed"):
+        if report["issues"]:
+            raise Invalid("、".join(report["issues"]))
+        if db.execute(
+            "SELECT 1 FROM samples WHERE task_key=? AND id!=? AND stage IN ('review','passed')",
+            (task_key, key),
+        ).fetchone():
+            raise Invalid("已有相同题面在审或通过，请合并重复样本或明确任务差异")
+    db.execute(
+        "INSERT OR REPLACE INTO samples VALUES (?,?,?,?,?,?)",
+        (key, target, pack(data), report["score"], task_key, stamp),
+    )
+    db.execute(
+        "INSERT INTO sample_events VALUES (?,?,?,?,?)",
+        (key, row["rev"] + 1, target, stamp, req.get("reason", "")),
+    )
+    db.execute("UPDATE cards SET updated=? WHERE id=?", (stamp, key))
+
+
 def dispatch(db, req):
     if not isinstance(req, dict):
         raise Invalid("请求格式有误。")
@@ -196,10 +286,18 @@ def dispatch(db, req):
     if op == "list":
         words = text(req.get("q", ""), 150).casefold().split()
         cards = []
-        for row in db.execute("SELECT * FROM cards ORDER BY updated DESC"):
+        for row in db.execute(
+            "SELECT c.*,s.stage,s.score,s.content FROM cards c LEFT JOIN samples s ON c.id=s.id ORDER BY c.updated DESC"
+        ):
             entry = describe(row)
+            if row["stage"]:
+                entry.update(stage=row["stage"], score=row["score"])
+                sample = json.loads(row["content"])
+                entry.update(sample_type=sample["error_type"], sample_origin=sample["origin"])
             if words:
                 contents = "\n".join(json.loads(row["body"]).values()).casefold()
+                if row["stage"]:
+                    contents += "\n" + "\n".join(sample.values()).casefold()
                 entry["hit"] = all(word in contents for word in words)
             cards.append(entry)
         return dict(cards=cards, categories=CATEGORIES)
@@ -223,7 +321,7 @@ def dispatch(db, req):
                 or (accepting and not existing["reviewed"])
             ):
                 raise Invalid("先前的请求已经保存。请刷新核对，避免覆盖已有内容。")
-            return describe(existing, True)
+            return detail(db, existing)
         stamp = now()
         db.execute(
             "INSERT INTO cards(id,rev,body,created,updated,reviewed) VALUES (?,1,?,?,?,?)",
@@ -235,7 +333,7 @@ def dispatch(db, req):
     if row is None:
         raise Invalid("记录不存在，请刷新。")
     if op in ("get", "create", "accept"):
-        return describe(row, True)
+        return detail(db, row)
     if op == "history":
         return {
             "versions": [
@@ -258,10 +356,12 @@ def dispatch(db, req):
         raise Invalid("只能对回收站内的记录执行此操作。")
     note = json.loads(row["body"])
     stamp = now()
-    if op == "update":
+    if op in SAMPLE_OPS:
+        change_sample(db, row, req, stamp)
+    elif op == "update":
         changed = normalize(req.get("note"))
         if changed == note:
-            return describe(row, True)
+            return detail(db, row)
         clear = any(changed[k] != note[k] for k in CONTENT)
         db.execute(
             "INSERT INTO history SELECT id,rev,body,updated,reviewed FROM cards WHERE id=?", (key,)
@@ -292,7 +392,7 @@ def dispatch(db, req):
     else:
         raise Invalid("不支持的操作。")
     db.execute("UPDATE cards SET rev=rev+1 WHERE id=?", (key,))
-    return describe(db.execute("SELECT * FROM cards WHERE id=?", (key,)).fetchone(), True)
+    return detail(db, db.execute("SELECT * FROM cards WHERE id=?", (key,)).fetchone())
 
 
 def perform(db, req):
