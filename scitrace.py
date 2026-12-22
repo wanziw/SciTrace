@@ -18,10 +18,12 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import scitrace_store as notebook
+from scitrace_traces import Inbox
 
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/inbox.js": ("inbox.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 MAX_BODY = 650000
@@ -43,8 +45,9 @@ def changes(raw):
 
 
 class Backend:
-    def __init__(self, host):
+    def __init__(self, host, traces=False):
         self.host = host
+        self.inbox = Inbox() if traces else None
         self.lock = threading.Lock()
         self.memory = None
         if host:
@@ -69,8 +72,47 @@ class Backend:
             self.memory = notebook.open_db()
 
     def call(self, req):
-        if req.get("op") == "diff":
+        op = req.get("op")
+        if op == "setup":
+            return {
+                "data": dict(
+                    traces=bool(self.inbox),
+                    categories=notebook.CATEGORIES,
+                    storage="ssh" if self.host else "memory",
+                )
+            }
+        if op == "diff":
             return changes(req)
+        if op in ("scan", "dismiss", "accept"):
+            if self.inbox is None:
+                return {"error": "本次启动未开启本机 Trace。"}
+            if op == "scan":
+                return {"data": self.inbox.scan()}
+            if op == "dismiss":
+                return self.inbox.dismiss(req.get("id"), req.get("hide"))
+            # Approval is validated here, *before* starting an SSH process.
+            key = req.get("request_id")
+            if not self.inbox.available(key):
+                return {"error": "请重新扫描并选择一条待审核候选。"}
+            try:
+                note = notebook.approved_note(req)
+            except notebook.Invalid as exc:
+                return {"error": str(exc)}
+            req = dict(op="accept", request_id=key, approved=True, note=note)
+        elif op not in (
+            "list",
+            "get",
+            "create",
+            "update",
+            "confirm",
+            "history",
+            "reopen",
+            "star",
+            "trash",
+            "restore",
+            "purge",
+        ):
+            return {"error": "不支持的操作。"}
         if self.host:
             response = subprocess.run(
                 self.command,
@@ -106,8 +148,12 @@ class Handler(BaseHTTPRequestHandler):
         )
         if cookie:
             self.send_header("Set-Cookie", cookie)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            # A closed browser tab cannot receive a second error response.
+            return
 
     def right_host(self):
         return self.headers.get("Host") == self.server.address
@@ -165,13 +211,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "请求或响应格式有误，请检查输入和连接。"})
 
 
-def make_server(port, host):
+def make_server(port, host, traces=False):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.address = "127.0.0.1:" + str(server.server_port)
     server.cookie = "scitrace_" + str(server.server_port)
     server.session = secrets.token_urlsafe(32)
     server.token = secrets.token_urlsafe(32)
-    server.backend = Backend(host)
+    server.backend = Backend(host, traces)
     return server
 
 
@@ -185,15 +231,22 @@ def main():
         "--memory", action="store_true", help="Temporary demo. Clears on process exit."
     )
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument(
+        "--traces",
+        action="store_true",
+        help="Read local Codex and Antigravity transcripts for review in memory",
+    )
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
     if args.ssh is not None and not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_@.-]*", args.ssh):
         parser.error("Invalid SSH alias")
     if not 0 <= args.port <= 65535:
         parser.error("Invalid port")
-    with make_server(args.port, args.ssh) as server:
+    with make_server(args.port, args.ssh, args.traces) as server:
         url = "http://" + server.address + "/#" + server.token
-        print("SciTrace · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        print("SciTrace v0.2 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        if args.traces:
+            print("本机只读扫描 Codex 与 Antigravity。候选经你审核后才会保存。")
         print("保留此窗口。按 Control+C 退出。以下仅供本人在本机打开，请勿分享。")
         print(url, flush=True)
         if not args.no_open:

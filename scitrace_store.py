@@ -109,6 +109,16 @@ def review_block(note):
     return ""
 
 
+def approved_note(req):
+    if req.get("approved") is not True:
+        raise Invalid("请先审核并确认这条候选。")
+    note = normalize(req.get("note"))
+    block = review_block(note)
+    if block:
+        raise Invalid(block)
+    return note
+
+
 def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="microseconds")
 
@@ -194,10 +204,11 @@ def dispatch(db, req):
             cards.append(entry)
         return dict(cards=cards, categories=CATEGORIES)
     key = req.get("id")
-    if op == "create":
-        note = normalize(req.get("note"))
+    if op in ("create", "accept"):
+        accepting = op == "accept"
+        note = approved_note(req) if accepting else normalize(req.get("note"))
         # Retrying a timed-out create must not duplicate or overwrite a card.
-        key = req.get("request_id", uuid.uuid4().hex)
+        key = req.get("request_id") if accepting else req.get("request_id", uuid.uuid4().hex)
         if (
             not isinstance(key, str)
             or len(key) != 32
@@ -206,20 +217,24 @@ def dispatch(db, req):
             raise Invalid("无效的请求编号。")
         existing = db.execute("SELECT * FROM cards WHERE id=?", (key,)).fetchone()
         if existing:
-            if existing["body"] != pack(note) or existing["trashed"]:
+            if (
+                existing["body"] != pack(note)
+                or existing["trashed"]
+                or (accepting and not existing["reviewed"])
+            ):
                 raise Invalid("先前的请求已经保存。请刷新核对，避免覆盖已有内容。")
             return describe(existing, True)
         stamp = now()
         db.execute(
-            "INSERT INTO cards(id,rev,body,created,updated) VALUES (?,1,?,?,?)",
-            (key, pack(note), stamp, stamp),
+            "INSERT INTO cards(id,rev,body,created,updated,reviewed) VALUES (?,1,?,?,?,?)",
+            (key, pack(note), stamp, stamp, stamp if accepting else None),
         )
     elif not isinstance(key, str):
         raise Invalid("缺少记录编号。")
     row = db.execute("SELECT * FROM cards WHERE id=?", (key,)).fetchone()
     if row is None:
         raise Invalid("记录不存在，请刷新。")
-    if op in ("get", "create"):
+    if op in ("get", "create", "accept"):
         return describe(row, True)
     if op == "history":
         return {

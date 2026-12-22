@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
+<script defer src="/inbox.js"></script>
 </head>
 <body>
 <aside id="sidebar">
@@ -14,8 +15,12 @@
     <rect width="36" height="36" rx="10" fill="#12634f"/>
     <path d="M26 9H14a5 5 0 0 0 0 10h8a4 4 0 1 1 0 8H10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
     <circle cx="25" cy="9" r="3" fill="#bde68f"/><circle cx="11" cy="27" r="3" fill="#bde68f"/>
-  </svg>SciTrace <button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
+  </svg>SciTrace <small class="version">v0.2</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
   <nav>
+    <div id="traceNav" hidden>
+      <h3>本机 Trace</h3>
+      <button id="inboxNav" data-icon="inbox"><span>候选收件箱</span><small id="inboxCount">…</small></button>
+    </div>
     <h3>我的笔记</h3>
     <div id="filters"></div>
     <h3>项目</h3>
@@ -31,10 +36,37 @@
   <header>
     <button id="openNav" data-icon="menu" class="icon mobile" aria-label="打开导航"></button>
     <h1 id="heading">全部错题</h1><span class="count" id="total"></span>
-    <label class="search"><span data-icon="search"></span><input type="search" maxlength="150" autocomplete="off" id="query" placeholder="搜索标题、代码、原因…" aria-label="全文搜索"><kbd>/</kbd></label>
+    <label class="search"><span data-icon="search"></span><input type="search" maxlength="150" autocomplete="off" spellcheck="false" id="query" placeholder="搜索标题、代码、原因…" aria-label="全文搜索"><kbd>/</kbd></label>
     <button class="primary" data-icon="plus" id="new">记一条</button>
   </header>
   <div id="banner" role="alert" hidden><span></span><button class="ghost" id="retry" data-icon="refresh">重新连接</button></div>
+  <section id="inbox" hidden aria-label="本机纠错候选">
+    <div class="scanBar">
+      <div>
+        <div class="scanHeading"><span class="tag local" data-icon="lock">仅本机</span><strong id="scanStats">正在读取本机对话…</strong></div>
+        <p id="scanStatus" role="status">只读扫描，审核确认后才会保存。</p>
+      </div>
+      <button id="rescan" data-icon="refresh">重新扫描</button>
+    </div>
+    <div class="inboxGrid">
+      <section class="queue">
+        <div class="switcher">
+          <button id="waiting" aria-pressed="true">待审核</button>
+          <button id="ignored" aria-pressed="false" title="退出服务后重置">本次跳过</button>
+        </div>
+        <div class="traceFilters">
+          <select id="traceSource" aria-label="筛选来源"><option value="">所有来源</option></select>
+          <select id="traceProject" aria-label="筛选项目"><option value="">所有项目</option></select>
+          <select id="traceKind" aria-label="筛选信号"><option value="">所有信号</option>
+            <option>人工纠正</option><option>AI 自纠</option><option>执行修复</option></select>
+          <select id="traceAge" aria-label="筛选时间"><option value="">全部时间</option>
+            <option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option></select>
+        </div>
+        <div id="traceList"></div>
+      </section>
+      <article id="preview"></article>
+    </div>
+  </section>
   <section id="welcome" hidden>
     <div class="hero">
       <div class="intro">
@@ -85,9 +117,10 @@
   <section class="empty" id="loading"><span data-icon="book"></span><p>正在打开错题本…</p></section>
 </main>
 <dialog id="editor" aria-labelledby="editTitle">
-  <form id="noteForm" autocomplete="off">
+  <form id="noteForm" autocomplete="off" spellcheck="false">
     <div class="dialogHeader"><h2 id="editTitle">记一条错题</h2><button type="button" data-close data-icon="x" class="icon" aria-label="关闭录入"></button></div>
     <div class="dialogBody">
+      <p class="privacy audit" id="reviewNotice" hidden></p>
       <label>标题 <input name="title" maxlength="120" placeholder="一句话描述哪里出了错" autofocus required></label>
       <div class="trio">
         <label>项目<input name="project" list="projectOptions" maxlength="60" placeholder="可选，输入或选择"></label>

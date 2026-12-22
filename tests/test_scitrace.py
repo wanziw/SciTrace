@@ -168,6 +168,23 @@ class LoopbackTests(unittest.TestCase):
         exc.exception.close()
         self.assertEqual(exc.exception.code, 404)
 
+    def test_trace_scan_requires_login_and_same_origin(self):
+        inbox = self.server.backend.inbox = scitrace.Inbox()
+        with patch.object(inbox, "scan", return_value={"cards": []}) as scan:
+            with self.assertRaises(urllib.error.HTTPError) as exc:
+                self.call({"op": "scan"})
+            exc.exception.close()
+            self.assertEqual(exc.exception.code, 401)
+            self.call({"op": "login", "token": self.server.token})
+            self.assertTrue(self.call({"op": "setup"})["traces"])
+            with self.assertRaises(urllib.error.HTTPError) as exc:
+                self.call({"op": "scan"}, "https://invalid.example")
+            exc.exception.close()
+            self.assertEqual(exc.exception.code, 403)
+            scan.assert_not_called()
+            self.assertEqual(self.call({"op": "scan"}), {"cards": []})
+            scan.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()

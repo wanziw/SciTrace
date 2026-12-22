@@ -160,3 +160,62 @@ dialog[open],form{display:flex;flex-direction:column;min-height:0}
  input,select,textarea,.search input{font-size:16px}.mono{font-size:14px}.toolbar select{padding:9px}
  #noteForm .line{flex-wrap:wrap}.privacy{font-size:12px}
 }
+
+/* Local trace review */
+.version{font-size:11px;letter-spacing:0;font-weight:550;align-self:center;background:#e0e9e3;border-radius:5px;padding:1px 5px}
+#inbox{height:calc(100dvh - var(--head));display:flex;flex-direction:column}
+.scanBar,.scanHeading,.previewActions,.switcher{display:flex;align-items:center;gap:12px}
+.scanBar{justify-content:space-between;padding:15px 30px;background:#f2f8f4;border-bottom:1px solid #d9e7de}
+.scanBar button{flex:none;font-size:13px;color:var(--green)}
+.scanBar p{font-size:12px;color:#5c7269;margin-top:5px}
+.scanHeading{font-weight:500;color:#36554a}
+.scanHeading strong{font-size:14px;font-weight:550;white-space:pre-wrap}
+.local{border:1px solid #c5dfd0;background:#e3f2e8;color:#185e48}
+.local .ic{width:14px;height:14px}
+.inboxGrid{min-height:0;flex:1;display:grid;grid-template-columns:clamp(314px,28vw,402px) minmax(0,1fr)}
+.queue{display:flex;flex-direction:column;min-height:0;background:#f8faf9;border-right:1px solid var(--line)}
+.switcher{padding:17px 18px 0;gap:20px}
+.switcher button{padding:0 0 9px;background:transparent;border:0;border-radius:0;color:var(--dim);font-size:14px;border-bottom:2px solid transparent}
+.switcher button[aria-pressed=true]{color:var(--green);border-bottom-color:var(--green);font-weight:650}
+.traceFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:13px 16px;gap:7px}
+.traceFilters select{font-size:13px;overflow:hidden;text-overflow:ellipsis;padding:7px}
+#traceList{overflow:auto;padding:0 10px 18px}
+.traceCard{padding:14px;margin:0}
+.traceCard:not(.active){border-bottom:1px solid var(--line)}
+.traceCard .meta .ic{width:14px;height:14px}
+.kindName{margin-left:auto;white-space:nowrap}
+.human{background:#e0f0e7;color:#16624e}
+.ai{background:#e8eafa;color:#4e5896}
+.execution{background:#fcf0db;color:#8d5d1a}
+#preview{min-width:0;overflow:auto;overflow-wrap:anywhere;background:white;--pad:clamp(20px,2.6vw,46px)}
+.previewActions{position:sticky;top:0;z-index:1;flex-wrap:wrap;padding:15px var(--pad);border-bottom:1px solid var(--line);background:white;gap:6px}
+.previewActions span{margin-right:auto;font-size:13px}
+.previewBody{padding:25px var(--pad) 55px;max-width:960px;margin:auto}
+.previewBody .meta{flex-wrap:wrap;gap:8px 14px}
+.previewBody .meta b{color:var(--ink);font-weight:600}
+.previewBody h2{margin:12px 0 6px;line-height:1.45;font-size:clamp(19px,1.65vw,26px);letter-spacing:-.2px}
+.previewBody .muted,.previewBody details{font-size:13px}
+.passage{margin-top:22px}
+.passage h3{display:flex;gap:8px;align-items:center;margin-bottom:7px}
+.passage h3::before{content:"";width:3px;height:14px;background:#92a79e;border-radius:3px}
+.passage p{white-space:pre-wrap;line-height:1.8;color:#31463e;padding:14px 16px;border-radius:10px;background:#f7f9f8;max-height:248px;overflow:auto;border:1px solid #e8eeeb}
+.feedback h3::before{background:#c28c47}
+.feedback p{background:#fef9f0;border-color:#f2e5d1}
+.followup h3::before{background:#3d9273}
+.followup p{background:#f1f8f3;border-color:#dcece2}
+.dialogBody .audit{background:#fff5e0;color:#815623;margin:0 0 16px}
+@media(max-width:1100px){
+ .logo{padding:0 16px;gap:7px}.scanBar{padding:13px 20px}.previewActions{padding:10px 15px}
+ .previewActions button{font-size:13px;padding:8px 10px}
+}
+@media(max-width:700px){
+ #inbox{height:auto}.inboxGrid{display:block}.queue{border:none}
+ .scanBar{padding:12px 14px;align-items:flex-start;gap:7px}
+ .scanHeading{flex-wrap:wrap;gap:5px}.scanHeading strong{font-size:12px;white-space:normal}.scanBar p{line-height:1.5}
+ .scanBar button{padding:7px 9px;font-size:12px}
+ #preview{display:none;--pad:16px;overflow:visible}
+ #inbox.reading .scanBar,#inbox.reading .queue{display:none}
+ #inbox.reading #preview{display:block}
+ .previewActions{gap:3px;padding:10px}.previewActions span{font-size:11px}
+ .previewBody{padding-top:18px}.passage p{padding:12px}.traceFilters select{font-size:14px}
+}

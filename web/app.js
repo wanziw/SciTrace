@@ -4,6 +4,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
 })[c]);
 const paths = {
+  inbox:"M3 14 6 4h12l3 10v6H3zM3 14h5l2 3h4l2-3h5",
   book:"M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15",
   pending:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
   confirmed:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6",
@@ -26,7 +27,7 @@ const viewNames = {all:"全部错题",pending:"待复核",confirmed:"已确认",
 const form = $("noteForm");
 const field = name => form.elements.namedItem(name);
 const options = values => values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
-const state = {cards:[], current:null, view:"all", project:null, categories:[], ready:false, editing:null};
+const state = {cards:[], current:null, view:"all", project:null, ready:false, editing:null};
 let listVersion=0, readVersion=0, saving=false, editorSnapshot="", toastTimer, searchTimer;
 function toast(msg){
   clearTimeout(toastTimer);
@@ -63,6 +64,7 @@ function toggleNav(open){
   $("shade").hidden=!open;
 }
 function nav(){
+  $("inboxNav").classList.toggle("active",state.view==="inbox");
   const live=state.cards.filter(c=>!c.trashed);
   const counts={all:live.length,star:live.filter(c=>c.starred).length,trash:state.cards.length-live.length};
   for(const key of ["pending","confirmed","memo"]) counts[key]=live.filter(c=>c.status===key).length;
@@ -77,10 +79,23 @@ function nav(){
   $("projectOptions").innerHTML=options(names.filter(Boolean));
 }
 function setView(view,project=null){
+  clearTimeout(searchTimer);listVersion++;readVersion++;
   state.view=view; state.project=project;
   $("category").value=""; $("query").value="";
+  $("query").placeholder=view==="inbox"?"在本机搜索候选…":"搜索标题、代码、原因…";
+  $("inbox").hidden=view!=="inbox";
+  $("inbox").classList.remove("reading");
   toggleNav(false);
   $("notebook").classList.remove("reading");
+  if(view==="inbox"){
+    $("welcome").hidden=$("notebook").hidden=$("loading").hidden=true;
+    renderInbox();
+    scanInbox();
+    return;
+  }
+  $("welcome").hidden=$("notebook").hidden=true;
+  $("loading").hidden=false;
+  nav();
   loadList(null);
 }
 function shortDate(value){
@@ -100,6 +115,7 @@ function subset(){
 }
 function renderList(keep=state.current?.id){
   nav();
+  if(state.view==="inbox"){renderInbox();return;}
   const rows=subset();
   $("heading").textContent=state.project===null?viewNames[state.view]:(state.project||"未分组");
   $("total").textContent=rows.length;
@@ -129,15 +145,11 @@ function renderList(keep=state.current?.id){
 async function loadList(keep=state.current?.id){
   const version=++listVersion;
   try{
-    const result=await api("list",{q:$("query").value});
+    const result=await api("list",{q:state.view==="inbox"?"":$("query").value});
     if(version!==listVersion)return;
     state.cards=result.cards;
-    if(!state.ready){
-      state.categories=result.categories;
-      field("category").innerHTML=options(result.categories);
-      $("category").innerHTML='<option value="">全部类型</option>'+options(result.categories);
-      state.ready=true;
-    }
+    updateInboxCount();
+    state.ready=true;
     const remote=result.storage==="ssh";
     $("storage").textContent=remote?"远端已连接":"临时内存模式";
     $("storageHint").textContent=remote?"私人空间 · SSH":"退出服务后清空";
@@ -254,10 +266,13 @@ function closeEditor(){
   if(saving || dirty()&&!confirm("放弃尚未保存的修改？"))return;
   $("editor").close();
 }
-function edit(note=null){
-  if(!state.ready){notice("请先连接错题本。");return;}
+function edit(note=null,candidate=null){
+  if(!state.ready&&!candidate){notice("请先连接错题本。");return;}
   if($("viewer").open)$("viewer").close();
   form.reset();
+  state.candidate=candidate;
+  for(const k of ["after","reason","evidence"])field(k).required=!!candidate;
+  $("reviewNotice").hidden=!candidate;
   state.editing=note?.id?note:null;
   state.requestID=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
   if(state.project!==null)field("project").value=state.project;
@@ -266,6 +281,12 @@ function edit(note=null){
   $("editorHint").className="";
   $("editorHint").textContent=state.editing?.reviewed?"修改分析内容后将重新复核。":"只需标题和 AI 原方案即可保存。";
   $("save").textContent=state.editing?"保存修改":"保存错题";
+  if(candidate){
+    $("editTitle").textContent="审核候选 · "+candidate.kind;
+    $("reviewNotice").textContent="请逐项核对下方将保存的内容，删去无关对话、身份信息和原始数据。自动遮盖可能有遗漏。请用实际结果补充证据。";
+    $("save").textContent=state.remote?"确认并存到远端":"确认并存入内存";
+    $("editorHint").textContent="必填修正、原因和验证证据。取消不会保存。";
+  }
   $("editDiff").hidden=true;
   $("suggestion").textContent="";
   editorSnapshot=JSON.stringify(snapshot());
@@ -286,16 +307,29 @@ $("showDiff").onclick=()=>diff(field("before").value,field("after").value,$("edi
 form.onsubmit=async event=>{
   event.preventDefault();
   if(saving)return;
-  const n=state.editing, payload={note:snapshot()};
-  if(n)Object.assign(payload,{id:n.id,rev:n.rev});
+  const n=state.editing, candidate=state.candidate, payload={note:snapshot()};
+  if(candidate){
+    if(!confirm("已核对原方案、修正、错误原因和验证证据，并移除敏感信息？\n仅将表单中的内容"+(state.remote?"保存到远端私人错题本。":"存入临时内存。")))return;
+    Object.assign(payload,{request_id:candidate.id,approved:true});
+  }else if(n)Object.assign(payload,{id:n.id,rev:n.rev});
   else payload.request_id=state.requestID;
   saving=true;
   for(const c of form.elements)c.disabled=true;
   $("editorHint").textContent="正在保存…";
   $("editorHint").className="";
   try{
-    const saved=await api(n?"update":"create",payload);
+    const saved=await api(candidate?"accept":n?"update":"create",payload);
     $("editor").close();form.reset();
+    if(candidate){
+      state.cards=[saved,...state.cards.filter(c=>c.id!==saved.id)];
+      $("inbox").classList.remove("reading");
+      toast(state.remote?"已确认并存到远端":"已确认并存入临时内存");
+      renderInbox();
+      await loadList();
+      return;
+    }
+    $("inbox").hidden=true;
+    $("query").placeholder="搜索标题、代码、原因…";
     state.current=saved;state.view="all";state.project=null;
     $("category").value="";$("query").value="";$("sort").value="updated";
     $("notebook").classList.add("reading");
@@ -396,6 +430,7 @@ $("closeNav").onclick=$("shade").onclick=()=>toggleNav(false);
 $("new").onclick=$("first").onclick=()=>edit();
 $("retry").onclick=()=>loadList();
 $("query").oninput=()=>{
+  if(state.view==="inbox"){filterInbox();return;}
   clearTimeout(searchTimer);listVersion++;
   $("notebook").classList.remove("reading");
   searchTimer=setTimeout(()=>loadList(null),260);
@@ -406,7 +441,7 @@ document.querySelectorAll("[data-example]").forEach(b=>b.onclick=()=>example(b.d
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog")===$("editor")?closeEditor():$("viewer").close());
 $("viewer").onclose=()=>$("viewBody").replaceChildren();
 $("editor").oncancel=e=>{e.preventDefault();closeEditor();};
-$("editor").onclose=()=>{form.reset();$("editDiff").replaceChildren();state.editing=null;};
+$("editor").onclose=()=>{form.reset();$("editDiff").replaceChildren();state.editing=state.candidate=null;editorSnapshot="";};
 window.addEventListener("beforeunload",e=>{if(dirty()||saving){e.preventDefault();e.returnValue="";}});
 window.addEventListener("keydown",e=>{
   if(e.isComposing)return;
@@ -426,7 +461,12 @@ async function start(){
       history.replaceState(null,"","/");
       await api("login",{token});
     }
+    const setup=await api("setup");
+    state.remote=setup.storage==="ssh";
+    field("category").innerHTML=options(setup.categories);
+    $("category").innerHTML='<option value="">全部类型</option>'+options(setup.categories);
+    if(setup.traces)startInbox();
     await loadList();
   }catch(e){notice(e.message);$("loading").hidden=true;offline();}
 }
-start();
+document.addEventListener("DOMContentLoaded",start);
