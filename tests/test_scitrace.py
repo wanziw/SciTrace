@@ -152,17 +152,21 @@ class LoopbackTests(unittest.TestCase):
     def test_session_and_origin(self):
         with self.assertRaises(urllib.error.HTTPError) as exc:
             self.call({"op": "list"})
+        exc.exception.close()
         self.assertEqual(exc.exception.code, 401)
         self.call({"op": "login", "token": self.server.token})
         with self.assertRaises(urllib.error.HTTPError) as exc:
             self.call({"op": "list"}, "https://invalid.example")
+        exc.exception.close()
         self.assertEqual(exc.exception.code, 403)
         self.call({"op": "create", "note": case()})
         result = self.call({"op": "list"})
         self.assertEqual(len(result["cards"]), 1)
         self.assertEqual(result["storage"], "memory")
-        with self.assertRaises(urllib.error.HTTPError):
+        with self.assertRaises(urllib.error.HTTPError) as exc:
             self.client.open(self.origin + "/scitrace_store.py")
+        exc.exception.close()
+        self.assertEqual(exc.exception.code, 404)
 
 
 if __name__ == "__main__":
