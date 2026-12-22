@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SciTrace · 科研 AI 错题本</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+    <rect width="36" height="36" rx="10" fill="#12634f"/>
+    <path d="M26 9H14a5 5 0 0 0 0 10h8a4 4 0 1 1 0 8H10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="25" cy="9" r="3" fill="#bde68f"/><circle cx="11" cy="27" r="3" fill="#bde68f"/>
+  </svg>SciTrace <button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
+  <nav>
+    <h3>我的笔记</h3>
+    <div id="filters"></div>
+    <h3>项目</h3>
+    <div id="projects"></div>
+    <h3>验证工具</h3>
+    <button data-tool="pair" data-icon="pair">配对检查</button>
+    <button data-tool="split" data-icon="split">分组泄漏检查</button>
+  </nav>
+  <div class="storage"><div><i id="dot"></i><strong id="storage">正在连接</strong></div><span id="storageHint">个人空间</span></div>
+</aside>
+<button id="shade" aria-label="隐藏导航" hidden></button>
+<main>
+  <header>
+    <button id="openNav" data-icon="menu" class="icon mobile" aria-label="打开导航"></button>
+    <h1 id="heading">全部错题</h1><span class="count" id="total"></span>
+    <label class="search"><span data-icon="search"></span><input type="search" maxlength="150" autocomplete="off" id="query" placeholder="搜索标题、代码、原因…" aria-label="全文搜索"><kbd>/</kbd></label>
+    <button class="primary" data-icon="plus" id="new">记一条</button>
+  </header>
+  <div id="banner" role="alert" hidden><span></span><button class="ghost" id="retry" data-icon="refresh">重新连接</button></div>
+  <section id="welcome" hidden>
+    <div class="hero">
+      <div class="intro">
+        <span class="eyebrow">科研 AI 错题本</span>
+        <h2>记下 AI 漏掉的那一步</h2>
+        <p>先留下一段出错的代码或回答，稍后再补充修正方案和验证结果。</p>
+        <button class="primary" data-icon="plus" id="first">记录第一条错题</button>
+      </div>
+      <svg class="paper" viewBox="0 0 350 248" aria-hidden="true">
+        <defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.3" fill="#bad8cb"/></pattern></defs>
+        <rect x="15" y="10" width="324" height="218" fill="url(#dots)"/>
+        <g transform="rotate(-11 143 132)">
+          <rect x="58" y="31" width="165" height="188" rx="13" fill="#c5ded1" stroke="#8cbaa6"/>
+          <rect x="48" y="23" width="165" height="188" rx="13" fill="#13624e"/>
+          <path d="M71 23v188" stroke="#428671" stroke-width="2"/>
+          <path d="M92 50h42M92 62h78" stroke="#b0dbb8" stroke-linecap="round" stroke-width="5"/>
+        </g>
+        <g transform="rotate(8 214 128)">
+          <rect x="119" y="45" width="176" height="178" rx="13" fill="#afd3c3"/>
+          <rect x="113" y="38" width="176" height="178" rx="13" fill="#fffefa" stroke="#99bba9"/>
+          <path d="M135 62h52" stroke="#345e54" stroke-width="6" stroke-linecap="round"/>
+          <path d="M135 79h124M135 91h78M135 180h66M135 192h93" stroke="#d1ded7" stroke-width="4" stroke-linecap="round"/>
+          <rect x="129" y="106" width="142" height="23" rx="4" fill="#fbe9db"/>
+          <rect x="129" y="135" width="142" height="23" rx="4" fill="#dbf1df"/>
+          <path d="M138 117h10m11 0h65" stroke="#c97c52" stroke-width="3" stroke-linecap="round"/>
+          <path d="M138 146h10m-5 -5v10m16 -5h90" stroke="#408562" stroke-width="3" stroke-linecap="round"/>
+          <path d="M237 38h23v41l-11-9-12 9z" fill="#c6e792"/>
+        </g>
+        <circle cx="283" cy="187" r="28" fill="#155e49"/><path d="M271 187l8 8 16-18" stroke="#dcf6c6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </div>
+    <div class="sectionHead"><h2>从示例开始</h2><span>示例不会自动加入错题本</span></div>
+    <div class="examples">
+      <button data-example="pair"><span class="glyph" data-icon="pair"></span><span><small>统计方法</small><strong>均值正确，样本却配错了</strong><p>复算逐个样本的变化，检查按行相减的隐患。</p></span><span data-icon="next"></span></button>
+      <button data-example="split"><span class="glyph ochre" data-icon="split"></span><span><small>数据泄漏</small><strong>同一对象出现在训练集和测试集</strong><p>检查分组交集，避免高估模型的表现。</p></span><span data-icon="next"></span></button>
+    </div>
+  </section>
+  <section id="notebook" hidden>
+    <section id="listPane">
+      <div class="toolbar">
+        <select id="category" aria-label="按错误类型筛选"></select>
+        <select id="sort" aria-label="排序"><option value="updated">最近更新</option><option value="created">最近创建</option><option value="oldest">最早更新</option></select>
+      </div>
+      <div id="list"></div>
+    </section>
+    <article id="detail"></article>
+  </section>
+  <section class="empty" id="loading"><span data-icon="book"></span><p>正在打开错题本…</p></section>
+</main>
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="noteForm" autocomplete="off">
+    <div class="dialogHeader"><h2 id="editTitle">记一条错题</h2><button type="button" data-close data-icon="x" class="icon" aria-label="关闭录入"></button></div>
+    <div class="dialogBody">
+      <label>标题 <input name="title" maxlength="120" placeholder="一句话描述哪里出了错" autofocus required></label>
+      <div class="trio">
+        <label>项目<input name="project" list="projectOptions" maxlength="60" placeholder="可选，输入或选择"></label>
+        <datalist id="projectOptions"></datalist>
+        <label>错误类型<select name="category" required></select></label>
+        <label>AI 来源<input name="source" maxlength="80" placeholder="例如 Codex / Qwen"></label>
+      </div>
+      <label>任务与约束<textarea name="task" rows="2" maxlength="4000" placeholder="原先希望 AI 完成什么？哪些条件不能改变？"></textarea></label>
+      <div class="duo">
+        <label>AI 原方案 <textarea required class="mono" name="before" spellcheck="false" rows="6" maxlength="32000" placeholder="粘贴最小代码片段或回答，不会执行"></textarea></label>
+        <label>我的修正 <textarea class="mono" name="after" spellcheck="false" rows="6" maxlength="32000" placeholder="可稍后填写"></textarea></label>
+      </div>
+      <div class="line"><button type="button" id="showDiff" data-icon="diff" class="ghost">比对修改</button><span id="suggestion" class="muted"></span></div>
+      <div id="editDiff" hidden></div>
+      <div class="duo">
+        <label>错误原因<textarea name="reason" rows="3" maxlength="4000" placeholder="哪个假设或步骤错了？"></textarea></label>
+        <label>验证证据<textarea name="evidence" rows="3" maxlength="4000" placeholder="测试、复算或前后运行结果摘要"></textarea></label>
+      </div>
+      <label>下次如何避免<textarea name="prevention" rows="2" maxlength="4000" placeholder="记下一条可以复用的检查方法"></textarea></label>
+      <div class="privacy" data-icon="lock">只记录有权处理的片段。请移除密钥、身份信息及原始科研数据。</div>
+    </div>
+    <div class="dialogFooter">
+      <span id="editorHint" role="status"></span>
+      <button type="button" data-close>取消</button><button class="primary" id="save" type="submit">保存错题</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="viewer" aria-labelledby="viewTitle">
+  <div class="dialogHeader"><h2 id="viewTitle"></h2><button data-close data-icon="x" class="icon" aria-label="关闭" autofocus></button></div>
+  <div class="dialogBody" id="viewBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
