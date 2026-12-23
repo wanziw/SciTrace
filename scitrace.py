@@ -20,11 +20,13 @@ sys.path.insert(0, str(ROOT))
 import scitrace_store as notebook
 import scitrace_quality as quality
 import scitrace_rubric as rubric
+import scitrace_model as model
 from scitrace_traces import Inbox
 
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/model.js": ("model.js", "text/javascript"),
     "/rubric.js": ("rubric.js", "text/javascript"),
     "/production.js": ("production.js", "text/javascript"),
     "/inbox.js": ("inbox.js", "text/javascript"),
@@ -53,6 +55,7 @@ class Backend:
         if demo and (host is not None or traces):
             raise ValueError("Demo cannot access SSH or local transcripts")
         self.demo = demo
+        self.assistant = None if demo else model.Assistant()
         self.host = host
         if demo:
             from scitrace_demo import DemoInbox
@@ -95,9 +98,25 @@ class Backend:
                     demo=self.demo,
                     categories=notebook.CATEGORIES,
                     sample_options=quality.SAMPLE_OPTIONS,
+                    model=self.assistant.status() if self.assistant else None,
+                    providers=(
+                        {}
+                        if self.demo
+                        else {
+                            key: dict(title=value[0], default=value[3])
+                            for key, value in model.PROVIDERS.items()
+                        }
+                    ),
                     storage="ssh" if self.host else "memory",
                 )
             }
+        if isinstance(op, str) and op.startswith("model_"):
+            if not self.assistant:
+                return {"error": "合成演示不连接模型服务"}
+            try:
+                return {"data": self.assistant.call(req)}
+            except ValueError as exc:
+                return {"error": str(exc)}
         if op == "diff":
             return changes(req)
         if op == "sample_check":
@@ -289,7 +308,7 @@ def main():
         parser.error("Invalid port")
     with make_server(args.port, args.ssh, args.traces, args.demo) as server:
         url = "http://" + server.address + "/#" + server.token
-        print("SciTrace v0.4 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
+        print("SciTrace v0.4.1 · " + ("远端私人错题本" if args.ssh else "临时内存模式，关闭即清空"))
         if args.demo:
             print("合成演示 · 不读取本机对话，不连接远端。")
         if args.traces:

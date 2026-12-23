@@ -100,6 +100,13 @@ def sample_data(raw):
     return data
 
 
+def model_label(value):
+    value = sample_text(value, "模型名称", 100)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*", value):
+        raise ValueError("请填写模型名称")
+    return value
+
+
 def sample_request(req):
     op = req["op"]
     key = req.get("id")
@@ -107,6 +114,17 @@ def sample_request(req):
     if not isinstance(key, str) or not re.fullmatch("[a-f0-9]{32}", key) or type(rev) is not int:
         raise ValueError("请重新选择错题")
     wire = dict(op=op, id=key, rev=rev)
+    if op in ("sample_save", "sample_submit", "rubric_save", "rubric_submit") and "assist" in req:
+        assist = req["assist"]
+        if assist is not None:
+            if not isinstance(assist, dict) or assist.get("provider") not in (
+                "deepseek",
+                "qwen",
+                "local",
+            ):
+                raise ValueError("无效的模型来源")
+            assist = dict(provider=assist["provider"], model=model_label(assist.get("model")))
+        wire["assist"] = assist
     if op in ("sample_save", "sample_submit"):
         wire["sample"] = sample_data(req.get("sample"))
     elif op == "sample_pass":

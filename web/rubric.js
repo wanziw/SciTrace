@@ -71,7 +71,7 @@ function readRules(){
     [el.name,el.name==="points"?el.valueAsNumber:el.value])));
 }
 function ruleSnapshot(){
-  return $("ruleCards")&&activeRubric?.editing?JSON.stringify(readRules()):$("ruleReason")?.value||"";
+  return $("ruleCards")&&activeRubric?.editing?JSON.stringify([activeRubric.assist,readRules()]):$("ruleReason")?.value||"";
 }
 function rulesDirty(){
   return activeRubric&&activeRubric.baseline!==undefined&&activeRubric.baseline!==ruleSnapshot();
@@ -110,6 +110,8 @@ async function proposeRules(){
     const proposal=await api("rubric_generate",{scope:a.scope,source:rubricContext(a.n,a.scope)});
     $("ruleFocus").textContent=proposal.kind+" · "+proposal.focus;
     $("ruleFocus").hidden=false;
+    if(a.assist)a.assist=null;
+    $("ruleAssist").textContent="";
     renderRules(proposal.items);
     $("rubricBody").scrollTop=0;
   }catch(e){
@@ -121,17 +123,18 @@ async function proposeRules(){
 function openRubric(n,scope){
   const saved=n.rubrics?.[scope],stage=saved?.stage||"new";
   const editing=stage!=="review"&&stage!=="passed",review=stage==="review";
-  activeRubric={n,scope,saved,stage,editing,busy:false};
+  activeRubric={n,scope,saved,stage,editing,busy:false,assist:saved?.assist};
   $("rubricTitle").textContent=scopeName[scope]+" · Rubric · "+(stage==="new"?"生成草稿":rubricStages[stage]);
   const btn=(op,title,primary=false)=>'<button data-rule="'+op+'" class="'+(primary?"primary":"")+'">'+title+'</button>';
   $("rubricBody").innerHTML='<div class="ruleIntro"><b>'+esc(scope==="sample"?n.sample.content.task:n.title)+'</b>'+
     '<p>'+(scope==="sample"?"仅依据已通过内审的样本。":"仅供私人复盘，与样本细则分开保存。")+
-    (editing?"本机规则生成，需核对适用条件和新增要求。":"请按任务要求判断，证据不足时退回补充。")+'</p></div>'+
+    (editing?"默认本机规则起草，请核对适用条件和新增要求。":"请按任务要求判断，证据不足时退回补充。")+'</p></div>'+
     (stage==="stale"?'<p class="ruleWarning">来源已变化。下方保留旧稿，请重新生成或逐条修订后再送审。</p>':"")+
     (stage==="returned"?'<p class="ruleWarning">退回原因 · '+esc(saved.events[0].reason)+'</p>':"")+
     '<p id="ruleFocus" hidden></p>'+rubricReference(n,scope)+
     '<div class="ruleBar"><span>否决项未通过即不合格。核心项与规范项合计 100 分。</span>'+
-    (editing?btn("generate","重新生成"):"")+'</div><div id="ruleCards" spellcheck="false"></div>'+
+    (editing?'<div class="modelButtons">'+btn("generate","本机规则重生成")+(state.demo?"":btn("model","大模型生成"))+'</div>':"")+
+    '<p class="assistLabel" id="ruleAssist"></p>'+'</div><div id="ruleCards" spellcheck="false"></div>'+
     (editing?btn("add","＋ 添加评分项"):"")+
     (review?'<label class="ruleTick"><input type="checkbox" id="ruleApproval"> 已确认适用范围、权重和隐私，可在私人库中使用</label>'+
       '<label>退回原因<textarea id="ruleReason" spellcheck="false" rows="2" maxlength="500" placeholder="退回修改时必填"></textarea></label>':"")+
@@ -139,6 +142,7 @@ function openRubric(n,scope){
   $("rubricActions").innerHTML='<span id="ruleMsg" role="status"></span>'+
     (editing?btn("save","保存草稿")+btn("submit","提交审核",true):
     review?btn("return","退回修改")+btn("pass","审核通过",true):btn("reopen","重新编辑"));
+  $("ruleAssist").textContent=assistLabel(saved?.assist);
   renderRules(saved?.items||[]);
   activeRubric.baseline=ruleSnapshot();
   rubricDialog.showModal();
@@ -167,6 +171,7 @@ $("rubricBody").oninput=e=>{
 $("rubricBody").onclick=e=>{
   const op=e.target.closest("[data-rule]")?.dataset.rule;
   if(!op||activeRubric.busy)return;
+  if(op==="model")return startAssistant("rubric",activeRubric.n,activeRubric.scope);
   if(op==="generate")return proposeRules();
   if(op==="add"){
     if($("ruleCards").children.length>=12)return ruleMessage("最多保留 12 项");
@@ -184,7 +189,7 @@ $("rubricActions").onclick=async e=>{
   const op=e.target.closest("[data-rule]")?.dataset.rule;
   if(!op||activeRubric.busy)return;
   const {n,scope,editing}=activeRubric,payload={id:n.id,rev:n.rev,scope};
-  if(editing)payload.items=readRules();
+  if(editing){payload.items=readRules();payload.assist=activeRubric.assist;}
   if(op==="return")payload.reason=$("ruleReason").value;
   if(op==="pass"){
     payload.checks=[...$("ruleCards").querySelectorAll(".verified")].map(c=>c.checked);

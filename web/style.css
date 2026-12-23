@@ -297,3 +297,24 @@ dialog[open],form{display:flex;flex-direction:column;min-height:0}
  #ruleMsg{flex-basis:100%}
  #rubric .dialogBody{padding:12px}
 }
+
+/* Optional model assistance */
+#assistant{width:min(730px,96vw);overflow-wrap:anywhere}
+#assistant .privacy{margin:0 0 16px}
+#assistant .block{min-width:0;margin:12px 0}
+#assistant .block h3{margin-bottom:4px}
+#assistant .ruleCard{margin-top:15px}
+#assistant .ruleCard .block h3{color:var(--dim);font-size:13px}
+#assistant .ruleCard .block p{line-height:1.65}
+#assistant .modelTick{display:flex;gap:10px;align-items:flex-start;padding:14px;background:#f5f7f5;border-radius:9px;margin:16px 0 0;font-weight:450}
+#assistant .modelTick input{width:17px;height:17px;flex:none;margin:3px 0;accent-color:var(--green)}
+.modelDest,.modelPreview{padding:12px 15px;border-radius:9px;margin:12px 0;background:#ecf5ef;color:var(--green)}
+.modelDest{margin-top:0}
+.modelPreview{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);background:#f7f9f8;border:1px solid var(--line)}
+#assistantActions,.modelButtons{display:flex;flex-wrap:wrap;gap:8px}
+#modelMessage{flex:1;min-width:135px;max-height:80px;overflow:auto}
+.assistButton,#rubric .ruleBar [data-rule=model]{border-color:#a6ccbc;color:var(--green);background:#edf7f0}
+.assistLabel:not(:empty){color:var(--green);font-size:13px;margin:10px 0}
+#rubric .assistLabel{flex-basis:100%}
+#rubric .assistLabel:empty{display:none}
+@media(max-width:700px){#modelMessage{flex-basis:100%}.modelButtons button{font-size:13px}}

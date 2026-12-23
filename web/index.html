@@ -10,6 +10,7 @@
 <script defer src="/inbox.js"></script>
 <script defer src="/production.js"></script>
 <script defer src="/rubric.js"></script>
+<script defer src="/model.js"></script>
 </head>
 <body>
 <aside id="sidebar">
@@ -17,7 +18,7 @@
     <rect width="36" height="36" rx="10" fill="#12634f"/>
     <path d="M26 9H14a5 5 0 0 0 0 10h8a4 4 0 1 1 0 8H10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
     <circle cx="25" cy="9" r="3" fill="#bde68f"/><circle cx="11" cy="27" r="3" fill="#bde68f"/>
-  </svg>SciTrace <small class="version">v0.4</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
+  </svg>SciTrace <small class="version">v0.4.1</small><button id="closeNav" class="icon mobile" aria-label="关闭导航" data-icon="x"></button></div>
   <nav>
     <div id="traceNav" hidden>
       <h3>本机 Trace</h3>
@@ -25,6 +26,7 @@
     </div>
     <h3>数据生产</h3>
     <button id="productionNav" data-icon="pair"><span>纠错样本</span><small id="productionCount">…</small></button>
+    <button id="modelSetup" hidden data-icon="study"><span>模型设置</span><small id="modelStatus">未启用</small></button>
     <h3>我的笔记</h3>
     <div id="filters"></div>
     <h3>项目</h3>
@@ -185,6 +187,13 @@
   </div>
   <div class="dialogBody" id="rubricBody"></div>
   <div class="dialogFooter" id="rubricActions"></div>
+</dialog>
+<dialog id="assistant" aria-labelledby="assistantTitle">
+  <div class="dialogHeader"><h2 id="assistantTitle">模型设置</h2>
+    <button class="icon" id="modelClose" data-icon="x" aria-label="关闭模型助手"></button>
+  </div>
+  <div class="dialogBody" id="assistantBody"></div>
+  <div class="dialogFooter" id="assistantActions"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body>

@@ -140,6 +140,7 @@ function openStudio(n){
   const s=n.sample, stage=productionStage(n);
   const editing=!["review","passed"].includes(stage);
   studioState.note=n;
+  studioState.assist=s?.assist;
   $("studioTitle").textContent=(editing?"制作纠错样本":stage==="review"?"复核纠错样本":"内审通过")+" · "+stageNames[stage];
   $("studioBody").innerHTML='<p class="privacy">'+icon("lock")+(editing?
     "请独立编写，仅使用有权处理的内容和合成代号。私人原文不会自动填入。":
@@ -148,7 +149,10 @@ function openStudio(n){
     '<details><summary>对照私人错题 · '+esc(n.title)+'</summary>'+
     block("任务与约束",n.task)+block("AI 原方案",n.before)+block("我的修正",n.after)+
     block("错误原因",n.reason)+block("验证证据",n.evidence)+'</details>'+
-    (editing?sampleForm():reviewView(s))+sampleTimeline(s);
+    (editing&&!state.demo?'<button id="refine" class="assistButton">'+icon("study")+'大模型语义提纯</button>':"")+
+    '<p class="assistLabel" id="sampleAssist"></p>'+(editing?sampleForm():reviewView(s))+sampleTimeline(s);
+  $("sampleAssist").textContent=assistLabel(studioState.assist);
+  if($("refine"))$("refine").onclick=()=>startAssistant("refine",n,"note");
   const btn=(op,text,primary=false)=>'<button data-sample="'+op+'" class="'+(primary?"primary":"")+'">'+text+'</button>';
   $("studioActions").innerHTML='<span id="studioMsg" role="status"></span>'+
     (editing?btn("save","保存草稿")+btn("submit","提交内审",true):
@@ -175,7 +179,7 @@ function openStudio(n){
   $("studioBody").scrollTop=0;
 }
 function studioSnapshot(){
-  return $("sampleForm")?JSON.stringify(Object.fromEntries(new FormData($("sampleForm")))):$("returnReason")?.value||"";
+  return $("sampleForm")?JSON.stringify([studioState.assist,Object.fromEntries(new FormData($("sampleForm")))]):$("returnReason")?.value||"";
 }
 function studioDirty(){return studio.open&&studioSnapshot()!==studioState.baseline;}
 function closeStudio(){
@@ -196,7 +200,7 @@ $("studioActions").onclick=async e=>{
   const op=e.target.closest("[data-sample]")?.dataset.sample;
   if(!op||studioState.busy)return;
   const n=studioState.note,payload={id:n.id,rev:n.rev};
-  if($("sampleForm"))payload.sample=formData();
+  if($("sampleForm")){payload.sample=formData();payload.assist=studioState.assist;}
   if(op==="return")payload.reason=$("returnReason").value;
   if(op==="pass"){
     payload.checks=Object.fromEntries([...$("attest").querySelectorAll("input")].map(c=>[c.name,c.checked]));

@@ -48,8 +48,9 @@ async function api(op, payload={}){
   let res;
   try {
     res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({op,...payload}),cache:"no-store",signal:AbortSignal.timeout(21000)});
+      body:JSON.stringify({op,...payload}),cache:"no-store",signal:AbortSignal.timeout(op==="model_run"?95000:21000)});
   } catch {
+    if(op==="model_run")throw Error("模型调用超时或连接中断，可能已计费。原稿保留，未重试。");
     offline();
     throw Error("无法连接本机服务，请检查启动窗口。输入仍保留在页面中。");
   }
@@ -456,7 +457,7 @@ $("editor").oncancel=e=>{e.preventDefault();closeEditor();};
 $("editor").onclose=()=>{form.reset();$("editDiff").replaceChildren();state.editing=state.candidate=null;editorSnapshot="";};
 window.addEventListener("beforeunload",e=>{if(dirty()||saving){e.preventDefault();e.returnValue="";}});
 window.addEventListener("keydown",e=>{
-  if(e.isComposing||$("studio").open||$("rubric").open)return;
+  if(e.isComposing||$("assistant").open||$("studio").open||$("rubric").open)return;
   if($("editor").open){
     if((e.metaKey||e.ctrlKey)&&e.key==="Enter"&&!saving){e.preventDefault();form.requestSubmit();}
     return;
@@ -478,6 +479,7 @@ async function start(){
     field("category").innerHTML=options(setup.categories);
     $("category").innerHTML='<option value="">全部类型</option>'+options(setup.categories);
     state.demo=setup.demo;
+    setupModels(setup);
     state.categories=setup.categories;
     state.sampleOptions=setup.sample_options;
     $("originFilter").innerHTML='<option value="">全部样本来源</option>'+options(state.sampleOptions.origin);

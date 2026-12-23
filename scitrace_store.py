@@ -188,6 +188,10 @@ def open_db(storage=None):
             rev INTEGER NOT NULL, stage TEXT NOT NULL, stamp TEXT NOT NULL,
             reason TEXT NOT NULL, PRIMARY KEY(id,rev)
         );
+        CREATE TABLE IF NOT EXISTS model_assists (
+            id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+            target TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY(id,target)
+        );
         CREATE TABLE IF NOT EXISTS rubrics (
             id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
             scope TEXT NOT NULL, stage TEXT NOT NULL, items TEXT NOT NULL,
@@ -275,7 +279,24 @@ def detail(db, row):
         data["rubrics"][scope] = dict(
             items=json.loads(rubric["items"]), stage=rubric["stage"], events=list(map(dict, events))
         )
+    for target, source in db.execute(
+        "SELECT target,source FROM model_assists WHERE id=?", (row["id"],)
+    ):
+        obj = data["sample"] if target == "content" else data["rubrics"][target]
+        obj["assist"] = json.loads(source)
     return data
+
+
+def record_assist(db, req, target):
+    if "assist" not in req:
+        return
+    if req["assist"] is None:
+        db.execute("DELETE FROM model_assists WHERE id=? AND target=?", (req["id"], target))
+    else:
+        db.execute(
+            "INSERT OR REPLACE INTO model_assists VALUES (?,?,?)",
+            (req["id"], target, pack(req["assist"])),
+        )
 
 
 def change_rubric(db, row, req, stamp):
@@ -286,6 +307,7 @@ def change_rubric(db, row, req, stamp):
     except ValueError as exc:
         raise Invalid(str(exc))
     key, scope, op = row["id"], req["scope"], req["op"]
+    record_assist(db, req, scope)
     if (
         scope == "sample"
         and not db.execute("SELECT 1 FROM samples WHERE id=? AND stage='passed'", (key,)).fetchone()
@@ -333,6 +355,7 @@ def change_sample(db, row, req, stamp):
     except ValueError as exc:
         raise Invalid(str(exc))
     key, op = row["id"], req["op"]
+    record_assist(db, req, "content")
     previous = db.execute("SELECT * FROM samples WHERE id=?", (key,)).fetchone()
     stage = previous["stage"] if previous else "new"
     if op in ("sample_save", "sample_submit"):
