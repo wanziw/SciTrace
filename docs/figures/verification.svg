@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="566" viewBox="0 0 1280 566" role="img" aria-label="What changes a score?" font-family="Arial, Helvetica, sans-serif">
+<title>What changes a score?</title>
+<desc>SciTrace organizes a claim and a blind attempt. A separate evidence check can change the answer assessment or the reference. Unresolved claims stay open.</desc>
+<rect x="0" y="0" width="1280" height="566" rx="24" fill="#F7FBFA" stroke="none" stroke-width="2"/>
+<text x="35" y="54" font-weight="700" font-size="36" text-anchor="start" fill="#0D3040">What changes a score?</text>
+<text x="1240" y="50" font-weight="700" font-size="22" text-anchor="end" fill="#0E654F">SciTrace  ×  BioEval-Harness   /   Research pilot</text>
+<rect x="32" y="91" width="368" height="164" rx="15" fill="#0E654F" stroke="none" stroke-width="2"/>
+<text x="53" y="126" font-weight="700" font-size="20" text-anchor="start" fill="#BDE68F">01   SCITRACE</text>
+<text x="53" y="166" font-weight="700" font-size="27" text-anchor="start" fill="#FFFFFF">Freeze the task</text>
+<text x="53" y="202" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">Set aside the reference.</text>
+<text x="53" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">Record the blind answer.</text>
+<rect x="456" y="91" width="368" height="164" rx="15" fill="#0E654F" stroke="none" stroke-width="2"/>
+<text x="477" y="126" font-weight="700" font-size="20" text-anchor="start" fill="#BDE68F">02   REVIEW</text>
+<text x="477" y="166" font-weight="700" font-size="27" text-anchor="start" fill="#FFFFFF">Isolate one claim</text>
+<text x="477" y="202" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">Capture the exact assertion.</text>
+<text x="477" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">Preserve its assumptions.</text>
+<rect x="880" y="91" width="368" height="164" rx="15" fill="#195B91" stroke="none" stroke-width="2"/>
+<text x="901" y="126" font-weight="700" font-size="20" text-anchor="start" fill="#C2E6FC">03   EVIDENCE</text>
+<text x="901" y="166" font-weight="700" font-size="27" text-anchor="start" fill="#FFFFFF">Check both sides</text>
+<text x="901" y="202" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">Recompute a value or</text>
+<text x="901" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#FFFFFF">inspect a primary source.</text>
+<path d="M408 172h32" stroke="#0E654F" stroke-width="3" fill="none"/><path d="M446 172l-13 -8v16Z" fill="#0E654F"/>
+<path d="M832 172h32" stroke="#0E654F" stroke-width="3" fill="none"/><path d="M870 172l-13 -8v16Z" fill="#0E654F"/>
+<path d="M1064 255V288H216M216 288v7M640 288v7M1064 288v7" stroke="#477378" stroke-width="3" fill="none"/>
+<path d="M216 288v28" stroke="#477378" stroke-width="3"/><path d="M216 323l-8 -13h16Z" fill="#477378"/>
+<rect x="32" y="324" width="368" height="126" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<text x="53" y="362" font-weight="700" font-size="25" text-anchor="start" fill="#195B91">Answer contradicted</text>
+<text x="53" y="400" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Record the exact error.</text>
+<text x="53" y="430" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Retest the same prompt.</text>
+<path d="M640 288v28" stroke="#477378" stroke-width="3"/><path d="M640 323l-8 -13h16Z" fill="#477378"/>
+<rect x="456" y="324" width="368" height="126" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<text x="477" y="362" font-weight="700" font-size="25" text-anchor="start" fill="#925113">Reference flawed</text>
+<text x="477" y="400" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Flag the grading rule.</text>
+<text x="477" y="430" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Revisit affected answers.</text>
+<path d="M1064 288v28" stroke="#477378" stroke-width="3"/><path d="M1064 323l-8 -13h16Z" fill="#477378"/>
+<rect x="880" y="324" width="368" height="126" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<text x="901" y="362" font-weight="700" font-size="25" text-anchor="start" fill="#0E654F">Evidence insufficient</text>
+<text x="901" y="400" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Leave the claim open.</text>
+<text x="901" y="430" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Name the missing evidence.</text>
+<rect x="32" y="475" width="1216" height="62" rx="12" fill="#E6F5ED" stroke="none" stroke-width="2"/>
+<text x="640" y="514" font-weight="700" font-size="24" text-anchor="middle" fill="#0E654F">Keep the original grade. Review any proposed rule change on separate answers.</text>
+</svg>

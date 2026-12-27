@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="443" viewBox="0 0 1280 443" role="img" aria-label="From a correction to an evaluation task" font-family="Arial, Helvetica, sans-serif">
+<title>From a correction to an evaluation task</title>
+<desc>Review a local correction, write a standalone question and keep evidence and grading rules separate.</desc>
+<rect x="0" y="0" width="1280" height="443" rx="24" fill="#F7FBFA" stroke="none" stroke-width="2"/>
+<text x="34" y="54" font-weight="700" font-size="36" text-anchor="start" fill="#0D3040">From a correction to an evaluation task</text>
+<text x="1240" y="50" font-weight="700" font-size="23" text-anchor="end" fill="#0E654F">SciTrace  /  Demo</text>
+<rect x="32" y="94" width="368" height="219" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<rect x="50" y="112" width="332" height="42" rx="8" fill="#E6F5ED" stroke="none" stroke-width="2"/>
+<text x="66" y="140" font-weight="700" font-size="20" text-anchor="start" fill="#0E654F">01   LOCAL REVIEW</text>
+<text x="54" y="195" font-weight="700" font-size="27" text-anchor="start" fill="#0D3040">Spot the mismatch</text>
+<text x="54" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">The mean is right, but the</text>
+<text x="54" y="263" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">sample IDs are out of order.</text>
+<text x="54" y="294" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Pair by ID, then recalculate.</text>
+<rect x="456" y="94" width="368" height="219" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<rect x="474" y="112" width="332" height="42" rx="8" fill="#EDF5FD" stroke="none" stroke-width="2"/>
+<text x="490" y="140" font-weight="700" font-size="20" text-anchor="start" fill="#195B91">02   SOLVER VIEW</text>
+<text x="478" y="195" font-weight="700" font-size="27" text-anchor="start" fill="#0D3040">Ask a fresh question</text>
+<text x="478" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Give both tables to the solver.</text>
+<text x="478" y="263" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Ask which samples improved.</text>
+<text x="478" y="294" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Keep the correction hidden.</text>
+<rect x="880" y="94" width="368" height="219" rx="16" fill="#FFFFFF" stroke="#CFDFDD" stroke-width="2"/>
+<rect x="898" y="112" width="332" height="42" rx="8" fill="#FFF4DE" stroke="none" stroke-width="2"/>
+<text x="914" y="140" font-weight="700" font-size="20" text-anchor="start" fill="#925113">03   REVIEWER VIEW</text>
+<text x="902" y="195" font-weight="700" font-size="27" text-anchor="start" fill="#0D3040">Make it checkable</text>
+<text x="902" y="232" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Keep the per-ID changes.</text>
+<text x="902" y="263" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Accept any valid method.</text>
+<text x="902" y="294" font-weight="400" font-size="22" text-anchor="start" fill="#405C66">Test a second row order.</text>
+<path d="M409 203h31" stroke="#0E654F" stroke-width="3" fill="none"/><path d="M446 203l-13 -8v16Z" fill="#0E654F"/>
+<path d="M833 203h31" stroke="#0E654F" stroke-width="3" fill="none"/><path d="M870 203l-13 -8v16Z" fill="#0E654F"/>
+<rect x="32" y="342" width="1216" height="71" rx="14" fill="#0D3040" stroke="none" stroke-width="2"/>
+<text x="56" y="387" font-weight="700" font-size="24" text-anchor="start" fill="#BDE68F">Researcher review</text>
+<text x="310" y="387" font-weight="400" font-size="23" text-anchor="start" fill="#FFFFFF">Keep a private note, revise the rubric or stop here. Sharing is a separate decision.</text>
+</svg>

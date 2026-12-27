@@ -1,16 +1,26 @@
 # SciTrace
 
-**Turn a research correction into a test another scientist can run.**
+**Turn the moment a researcher corrects an AI assistant into a question another scientist can check.**
 
-SciTrace helps researchers review mistakes in AI-assisted analysis. Start with a local Codex or Antigravity conversation, or write a note from memory. Keep the evidence that changed your mind. If the correction is worth testing again, turn it into a self-contained question and a scoring rubric.
+[中文介绍与演示](docs/zh-CN.md) · [Run the demo](#run-the-demo) · [Research pilots](docs/pilots.md) · [Privacy](#what-leaves-your-machine) · [BioEval-Harness](https://github.com/wanziw/BioEval-Harness)
 
-**科研纠错与评测工作台**　从日常排错中找出让你改变判断的证据。可以只留一张私人笔记，也可以把它整理成同行能独立作答、复核和评分的科研题。
+科研人员每天都在发现 AI 分析中的问题。SciTrace 帮你从已有的纠错经历中提取独立题目，保留改变判断的证据，并写出允许多种正确解法的评分细则。你也可以只留一条私人笔记。
 
-[v0.4.1 demo](#try-the-demo) · [Worked example](#the-mean-was-right) · [Privacy](#what-leaves-your-machine) · [中文快速上手](#中文快速上手)
+When a researcher fixes a faulty analysis, the conversation often records which assumption failed and what evidence changed the decision. Turning that experience into a fair evaluation still takes work. The question must stand on its own, the answer must stay hidden, and a different valid solution must earn credit.
 
-## The mean was right
+![SciTrace workflow from a local correction to separate solver and reviewer materials](docs/figures/workflow.svg)
 
-An assistant reports that one sample improved. The script ran. The mean change matched an independent check. **Would you sign off?**
+## Run the demo
+
+Use Python 3.9+ with SQLite and a browser. The demo runs in memory with two fictional conversations. It needs no model key, SSH account or local agent installation. The interface is in Chinese.
+
+```sh
+git clone https://github.com/wanziw/SciTrace.git
+cd SciTrace
+python3 -I -B scitrace.py --demo
+```
+
+**Try the first question.** The assistant says one sample improved. A second calculation confirms that the average change is +1. Would you accept the answer?
 
 | Row | Before | After |
 | --- | --- | --- |
@@ -19,59 +29,47 @@ An assistant reports that one sample improved. The script ran. The mean change m
 | 3 | C = 10 | B = 5 |
 
 <details>
-<summary><strong>Check the result and see how to grade it</strong></summary>
+<summary><strong>Show the check, the counterexample and a fair scoring rule</strong></summary>
 
-Subtracting by row gives +11, −3 and −5. Matching by identity gives A +1, B −1 and C +3. **Two samples improved.** Both methods give a mean change of +1 because reordering the values preserves their sum.
+Subtracting by row gives +11, −3 and −5. Matching by sample gives A +1, B −1 and C +3. **Two samples improved.** Reordering preserves the mean while changing the pairs.
 
-| What to keep | What it looks like in this case |
-| --- | --- |
-| Private correction | The script treated row position as sample identity. |
-| Question for a fresh solver | Given the two tables, report the change for each sample and the number of strictly positive changes. |
-| Evidence for the reviewer | The IDs agree across visits, but the orders differ. The positive changes belong to A and C. |
-| Scoring rule | Accept any method that preserves identity. Reorder either input and check that every per-ID change stays the same. |
-| Counterexample | A solution that checks only the mean passes even with the wrong pairs. |
-
-The example is synthetic. It tests a specific failure mode. Its difficulty for any model remains unmeasured.
+A good rubric accepts a join, a keyed lookup or a hand calculation. Ask for the individual changes as evidence. Reorder either table and check that every per-sample result stays the same. Checking only the mean would let the original mistake pass.
 
 </details>
 
-## Try the demo
+1. Select **配对分析 → 复算示例** to compare the counts.
+2. Choose **编辑审核 → 确认并存入内存** to keep a reviewed example for this session.
+3. Open **纠错样本 → 开始制题**. Separate the question from the evidence, submit it for review and approve the checked sample.
+4. Choose **生成 Rubric** to inspect the criteria, alternatives, counterexamples and weights.
 
-From the repository root, use Python 3.9+ with SQLite and a modern browser. The interface is in Chinese. The demo uses only the standard library and two fictional conversations in memory. No model key, SSH account or agent installation is required.
+![SciTrace v0.4.1 demo inbox showing two fictional conversations and the paired-sample correction](docs/figures/inbox.png)
 
-```sh
-python3 -I -B scitrace.py --demo
-```
+Stop the server with Ctrl+C to discard the demo. Run the offline tests with `python3 -I -B -m unittest discover -s tests -q`.
 
-1. **Reproduce** — Select **配对分析 → 复算示例**. Compare the two counts above. The second card checks whether a donor appears in both training and test sets.
-2. **Review** — Choose **编辑审核**, check the two approaches and replace the evidence with your own calculation. Select **确认并存入内存**.
-3. **Author** — Open **纠错样本 → 开始制题**. Inspect the prefilled synthetic example. Separate the solver's question from the correction and review evidence.
-4. **Grade** — Select **提交内审 → 开始内审**. Review each check before approving. Under **纠错样本 · Rubric**, select **生成 Rubric**. Edit the criteria, counterexamples, alternatives and weights.
+## What you can run today
 
-Stop the server with Ctrl+C to discard the demo session. Run the tests separately with `python3 -I -B -m unittest discover -s tests -q`.
-
-## From a trace to a task
-
-```mermaid
-flowchart LR
-    T[Local traces] --> I[Candidate inbox]
-    I -->|Review| N[Private note]
-    M[Manual entry] --> N
-    N -->|Optional| Q[Independent question]
-    Q --> R[Reference and evidence]
-    R --> G[Reviewed rubric]
-```
-
-A useful correction records **what was known, what went wrong, what changed and how someone else can check it**. Saving the note is a useful stopping point. When writing an evaluation, keep later findings out of the initial question. A reviewer should be able to accept another valid solution.
-
-| Available in this checkout | Where to look |
+| In this repository · v0.4.1 | Where to look |
 | --- | --- |
-| Read-only JSONL scanning, candidate detection and review | [Trace readers](scitrace_traces.py) · [Detection rules](scitrace_detect.py) |
-| Private notes, diffs, revisions and internal review | [App](scitrace.py) · [Notebook](scitrace_store.py) |
-| Paired observations, donor overlap and sample checks | [Quality checks](scitrace_quality.py) · [Synthetic demo](scitrace_demo.py) |
-| Editable scoring criteria and optional model-assisted drafts | [Rubrics](scitrace_rubric.py) · [Model requests](scitrace_model.py) |
+| Read supported local Codex and Antigravity logs, flag possible corrections, review before saving | [Trace readers](scitrace_traces.py) · [Detection](scitrace_detect.py) |
+| Keep private notes, inspect diffs and review revisions | [App](scitrace.py) · [Storage](scitrace_store.py) |
+| Check sample pairing and donor overlap | [Quality checks](scitrace_quality.py) · [Demo](scitrace_demo.py) |
+| Draft and edit scoring rules, optionally preview a model request | [Rubrics](scitrace_rubric.py) · [Model client](scitrace_model.py) |
 
-**Under development outside this checkout.** We are testing how to replay decisions across sessions, verify numerical answers and distinguish a genuine correction from a change of goal. Training-format previews are experimental. This repository ships a review tool. It contains no private research corpus, trained weights or model leaderboard.
+## What we tested beyond the demo
+
+In one public bioinformatics question, two independent attempts disagreed with the accepted answer. Checking a versioned software implementation supported the attempts on the disputed point. **The grading rule needed work.** A pipeline that treated disagreement as failure would have marked both attempts wrong.
+
+| Research pilot | Observation |
+| --- | --- |
+| Public Q&A | 15 questions, 30 separately elicited attempts and 45 draft grading criteria. Two conflicts came from one question. |
+| Analysis on published data | Two regression specifications used the same 460 records. The variable ranked first by two measures of importance, but its estimated contribution changed substantially. |
+| Larger question review | 1,883 of 2,000 source questions yielded paired attempts on the original and rewritten tasks. Reviewers checked the answers and proposed references separately. |
+
+[Read the evidence, limitations and rubric revision](docs/pilots.md). These are internal research runs on public materials. The counts describe the review process. They do not estimate a model's error rate.
+
+![Research workflow for checking a disputed claim against independent evidence and auditing the reference](docs/figures/verification.svg)
+
+[SciTrace](#scitrace) helps the researcher preserve a decision and author a task. [BioEval-Harness](https://github.com/wanziw/BioEval-Harness) runs tool-using agents and verifies structured answers on synthetic tasks. Both repositories run independently. The pilot orchestration, special-purpose experiments and automatic experiment design for unseen projects are outside this release.
 
 ## What leaves your machine?
 
@@ -88,10 +86,4 @@ A useful correction records **what was known, what went wrong, what changed and 
 - **Optional model calls.** Disabled by default and unavailable in the demo. Outside the demo, you can configure Qwen, DeepSeek or a loopback service. Inspect and approve each request. A provider may retain inputs or charge for use.
 - **Review before sharing.** Automatic masking can miss identifiers, credentials and unpublished results. Keep the launch URL private. Notebook history may retain earlier versions. Saving a note or approving a rubric grants no distribution or training rights.
 
-## 中文快速上手
-
-在仓库根目录运行 `python3 -I -B scitrace.py --demo`。先点 **配对分析 → 复算示例**。为什么两种算法的平均变化都是 +1，上升样本数却不同？
-
-在 **编辑审核** 中写下自己的复算依据，确认存入内存。进入 **纠错样本 → 开始制题**，检查题面有没有提前说出答案，再提交内审。通过后生成 Rubric，写清哪些证据能推翻原判断，哪些不同解法同样得分。
-
-想试自己的对话，可用 `python3 -I -B scitrace.py --memory --traces`。扫描和候选审核在本机进行，关闭服务后临时笔记清空。只做个人复盘也可以。录入前请检查隐私，使用远端存储或调用模型前请确认接收方及发送内容。
+This repository contains code, synthetic demonstration material and aggregate research notes. A reviewed record remains private unless its owner separately chooses and has permission to share it.
